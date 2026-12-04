@@ -122,7 +122,7 @@ func deployLocalContainer(keepDb bool, envVars []string, sshPassword string) {
 	Tr.Cmd().Dir(ServerDir).Run("%s", getDockerCommand(envVars))
 	time.Sleep(500 * time.Millisecond)
 	Tr.Cmd().AsDaemon("docker-logs").Run("docker logs -f %s", BrandAppContainerName)
-	Tr.WaitForWebPageToBeReady(localBrandAppUrl)
+	Tr.WaitForWebPageToBeReady(localHealthUrl)
 }
 
 func TestAll() {
@@ -134,6 +134,7 @@ func TestAll() {
 	TestVictoria(false)
 	TestComponentWithDevProfile()
 	TestQuollixRestart()
+	TestOfficialDatabaseUpgrade()
 	TestComponentWithProdProfile()
 	TestInitialAdminPassword()
 	TestBehindProxyHttpMode()

@@ -12,9 +12,10 @@ type AlertsPage struct {
 }
 
 type AlertEntry struct {
-	Id      string
-	Enabled bool
-	Status  string
+	Id                   string
+	Enabled              bool
+	Status               string
+	StatusIndicatorClass string
 }
 
 func (p *AlertsPage) ListAlerts() []AlertEntry {
@@ -61,10 +62,15 @@ func (p *AlertsPage) readAlert(row *browsertest.Element) AlertEntry {
 	assert.Nil(p.Frame.T, err)
 	status, err := statusElement.Text()
 	assert.Nil(p.Frame.T, err)
+	statusIndicator, err := row.Element(".alert-status-indicator")
+	assert.Nil(p.Frame.T, err)
+	statusIndicatorClass, err := statusIndicator.Attribute("class")
+	assert.Nil(p.Frame.T, err)
 
 	return AlertEntry{
-		Id:      strings.TrimSpace(*id),
-		Enabled: checked != nil,
-		Status:  strings.TrimSpace(status),
+		Id:                   strings.TrimSpace(*id),
+		Enabled:              checked != nil,
+		Status:               strings.TrimSpace(status),
+		StatusIndicatorClass: strings.TrimSpace(*statusIndicatorClass),
 	}
 }

@@ -136,6 +136,18 @@ func (a *FrameAssertions) BlogNewsRead() *FrameType {
 	return a.Frame
 }
 
+func (a *FrameAssertions) AlertIndicatorsVisible() *FrameType {
+	a.ElementPresent("#sidebar-system-alert-indicator")
+	a.ElementPresent("#sidebar-alerts-alert-indicator")
+	return a.Frame
+}
+
+func (a *FrameAssertions) AlertIndicatorsNotVisible() *FrameType {
+	a.ElementNotPresent("#sidebar-system-alert-indicator")
+	a.ElementNotPresent("#sidebar-alerts-alert-indicator")
+	return a.Frame
+}
+
 func (a *FrameAssertions) AppOperationStarted() *FrameType {
 	err := u.EventuallyWithTimeout(backupOperationTimeout, 50*time.Millisecond, func() error {
 		_, isOngoing, err := a.Frame.Client.Apps.GetCurrentOperations()

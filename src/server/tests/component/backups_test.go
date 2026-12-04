@@ -310,7 +310,7 @@ func assertPostgresDetails(t *testing.T, client *api_client.QuollixClient) api.A
 	assert.True(t, postgresApp.IsRunning)
 	assert.Equal(t, u.OfficialMaintainer, postgresApp.Maintainer)
 	assert.Equal(t, u.OfficialDatabaseAppName, postgresApp.AppName)
-	assert.Equal(t, system_config_migrations.PostgresVersion, postgresApp.VersionName)
+	assert.Equal(t, system_config_migrations.DefaultPostgresVersion, postgresApp.VersionName)
 	assert.Equal(t, api.Policies.AdminOnlyAccessPolicy, postgresApp.AccessPolicy)
 
 	return postgresApp

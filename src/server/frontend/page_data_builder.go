@@ -754,7 +754,8 @@ func (b *FrontendPageDataBuilderImpl) BuildAlertsPage() (*AlertsPage, error) {
 		return nil, err
 	}
 	return &AlertsPage{
-		Settings: settings,
+		Settings:        settings,
+		HasFiringAlerts: state.HasEnabledFiringAlert(settings),
 		Alerts: []AlertRow{
 			alertRow("cpu", "Host CPU usage", settings.CPUUsageEnabled, state.CPUUsage),
 			alertRow("memory", "Host memory usage", settings.MemoryUsageEnabled, state.MemoryUsage),

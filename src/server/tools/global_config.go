@@ -9,6 +9,7 @@ const MockBlogPagePath = "/test-blog"
 
 const (
 	DatabaseHostNameEnvVar    = "DATABASE_HOST_NAME"
+	DevPostgresFilenameEnvVar = "DEV_POSTGRES_FILENAME"
 	RedirectHttpToHttpsEnvVar = "REDIRECT_HTTP_TO_HTTPS"
 	AppForwardedProtoEnvVar   = "APP_FORWARDED_PROTO"
 )
@@ -22,11 +23,14 @@ func NewGlobalConfigFromEnv() *GlobalConfig {
 	config := newProdGlobalConfig()
 	if os.Getenv("PROFILE") == DevProfile {
 		config = newDevGlobalConfig()
+		if composeFileName := os.Getenv(DevPostgresFilenameEnvVar); composeFileName != "" {
+			config.OfficialDatabaseComposeFileName = composeFileName
+		}
 	}
 	databaseHostName := os.Getenv(DatabaseHostNameEnvVar)
 	if databaseHostName != "" {
 		config.DatabaseHostName = databaseHostName
-		config.UseExternalDatabase = true
+		config.UseQuollixManagedDatabase = false
 	}
 	if os.Getenv(RedirectHttpToHttpsEnvVar) == "false" {
 		config.RedirectHttpToHttps = false
@@ -43,11 +47,14 @@ func newDevGlobalConfig() *GlobalConfig {
 		ForceFlushMetricsAfterPush:            true,
 		PrintCommandOutput:                    true,
 		ShouldRunMaintenanceAgent:             false,
+		ShouldRunAlertAgent:                   false,
 		DeployOfficialDatabaseWithPortExposed: true,
 		RedirectHttpToHttps:                   true,
 		AppForwardedProto:                     AppForwardedProtoHttps,
 		DatabaseHostName:                      OfficialDatabaseAppContainerName,
+		OfficialDatabaseComposeFileName:       "docker-compose.yml",
 		ExposeDevelopmentRoutes:               true,
+		UseMockAlertStateRepository:           true,
 		CreateDatabaseSnapshotOnStartup:       true,
 		PruneDockerSystemDuringMaintenance:    false,
 		UseDevelopmentLogger:                  true,
@@ -57,7 +64,7 @@ func newDevGlobalConfig() *GlobalConfig {
 		UseMockWildcardCertificateService:     true,
 		MockRSSClient:                         true,
 		BlogURL:                               "https://quollix.localhost" + MockBlogPagePath,
-		UseExternalDatabase:                   false,
+		UseQuollixManagedDatabase:             true,
 		AllowInsecureOidcProviderTls:          true,
 	}
 }
@@ -68,11 +75,14 @@ func newProdGlobalConfig() *GlobalConfig {
 		ForceFlushMetricsAfterPush:            false,
 		PrintCommandOutput:                    false,
 		ShouldRunMaintenanceAgent:             true,
+		ShouldRunAlertAgent:                   true,
 		DeployOfficialDatabaseWithPortExposed: false,
 		RedirectHttpToHttps:                   true,
 		AppForwardedProto:                     AppForwardedProtoHttps,
 		DatabaseHostName:                      OfficialDatabaseAppContainerName,
+		OfficialDatabaseComposeFileName:       "docker-compose.yml",
 		ExposeDevelopmentRoutes:               false,
+		UseMockAlertStateRepository:           false,
 		CreateDatabaseSnapshotOnStartup:       false,
 		PruneDockerSystemDuringMaintenance:    true,
 		UseDevelopmentLogger:                  false,
@@ -82,7 +92,7 @@ func newProdGlobalConfig() *GlobalConfig {
 		UseMockWildcardCertificateService:     false,
 		MockRSSClient:                         false,
 		BlogURL:                               "https://quollix.org/blog/",
-		UseExternalDatabase:                   false,
+		UseQuollixManagedDatabase:             true,
 		AllowInsecureOidcProviderTls:          false,
 	}
 }

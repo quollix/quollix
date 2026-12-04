@@ -1,6 +1,7 @@
 package blog
 
 import (
+	"runtime/debug"
 	"time"
 
 	u "github.com/quollix/common/utils"
@@ -23,9 +24,16 @@ func (a *AgentImpl) StartBlogAgentDaemon() {
 
 func (a *AgentImpl) run() {
 	for {
-		if err := a.BlogService.RefreshLatestArticleDateIfDue(); err != nil {
-			u.Logger.Error(err)
-		}
+		func() {
+			defer func() {
+				if recoveredValue := recover(); recoveredValue != nil {
+					u.Logger.Error("blog agent panicked", "panic_cause", recoveredValue, "stack", string(debug.Stack()))
+				}
+			}()
+			if err := a.BlogService.RefreshLatestArticleDateIfDue(); err != nil {
+				u.Logger.Error(err)
+			}
+		}()
 		a.OsWrapper.Sleep(agentCheckInterval)
 	}
 }

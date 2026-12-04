@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"server/alerts"
+	"server/app_migrations"
 	"server/apps_basic"
 	"server/backup_server"
 	"server/certificates"
@@ -16,10 +17,9 @@ import (
 	u "github.com/quollix/common/utils"
 )
 
-var (
-	PostgresVersion            = "17.5"
-	SamplePostgresCreationDate = time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
-)
+const DefaultPostgresVersion = "17.5"
+
+var SamplePostgresCreationDate = time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
 
 const (
 	DefaultInitialAdminName   = "administrator"
@@ -29,6 +29,8 @@ const (
 )
 
 type SystemConfigMigrationsProviderImpl struct {
+	Config                     *tools.GlobalConfig
+	ComposeExtractor           app_migrations.ComposeDatabaseExtractor
 	UserRepo                   users.UserRepository
 	AppService                 apps_basic.AppService
 	AppRepo                    apps_basic.AppRepository
@@ -46,7 +48,7 @@ type SystemConfigMigrationsProviderImpl struct {
 	OsWrapper                  u.OsWrapper
 	CertificateService         certificates.CertificateService
 	AlertSettingsRepository    alerts.AlertSettingsRepository
-	AlertStateRepository       alerts.StateRepository
+	AlertStateRepository       *alerts.StateRepositoryImpl
 }
 
 func (s *SystemConfigMigrationsProviderImpl) List() []func() error {

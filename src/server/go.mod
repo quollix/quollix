@@ -12,7 +12,7 @@ require (
 	github.com/lib/pq v1.12.3
 	github.com/moby/moby/api v1.57.0
 	github.com/moby/moby/client v0.6.3
-	github.com/quollix/common v1.4.2
+	github.com/quollix/common v1.4.4
 	github.com/quollix/deepstack v1.2.5
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/crypto v0.59.0

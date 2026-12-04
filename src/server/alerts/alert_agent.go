@@ -1,6 +1,8 @@
 package alerts
 
 import (
+	"runtime/debug"
+
 	"github.com/quollix/common/quollix/api"
 	u "github.com/quollix/common/utils"
 )
@@ -24,7 +26,14 @@ func (a *AlertAgentImpl) run() {
 	for {
 		// Wait before the first check and between checks, giving other services time to start after a server restart.
 		a.OsWrapper.Sleep(alertCheckInterval)
-		a.CheckAlerts()
+		func() {
+			defer func() {
+				if recoveredValue := recover(); recoveredValue != nil {
+					u.Logger.Error("alert agent panicked", "panic_cause", recoveredValue, "stack", string(debug.Stack()))
+				}
+			}()
+			a.CheckAlerts()
+		}()
 	}
 }
 

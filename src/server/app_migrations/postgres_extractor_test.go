@@ -40,6 +40,7 @@ services:
 	assert.Equal(t, &PostgresService{
 		ServiceName:   "postgres",
 		ContainerName: "quollix_sample_postgres",
+		ImageTag:      "17.5-alpine",
 		ImageMajor:    17,
 		User:          "sample",
 		DataVolume:    "quollix_sample_postgres",
@@ -63,6 +64,7 @@ services:
 	assert.Equal(t, &PostgresService{
 		ServiceName:   "postgres",
 		ContainerName: "quollix_zulip_postgres",
+		ImageTag:      "14",
 		ImageMajor:    14,
 		User:          "zulip",
 		DataVolume:    "quollix_zulip_postgresql",

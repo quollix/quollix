@@ -66,6 +66,13 @@ footer {
   font-size: 0.55rem;
 }
 
+#sidebar-list .alert-unhealthy-indicator {
+  color: var(--alert-color);
+  font-size: 0.55rem;
+  padding-left: 0.35rem;
+  padding-right: 0;
+}
+
 #sidebar-list {
   list-style: none;
   padding: 0;

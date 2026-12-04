@@ -3,8 +3,7 @@ package system_config_migrations
 import (
 	"crypto/x509"
 	"encoding/pem"
-	"net/url"
-	"os"
+	"path/filepath"
 
 	"server/apps_basic"
 	"server/backup_server"
@@ -154,11 +153,8 @@ func (s *SystemConfigMigrationsProviderImpl) createOfficialDatabaseAppEntryIfNot
 		return nil
 	}
 
-	composeFilePath, err := url.JoinPath(s.DirectoryProvider.GetOfficialDatabaseDockerDir(), "docker-compose.yml")
-	if err != nil {
-		return u.Logger.NewError(err.Error(), "compose_file_path", composeFilePath)
-	}
-	appBytes, err := os.ReadFile(composeFilePath) // #nosec G304 (CWE-22): Potential file inclusion via variable
+	composeFilePath := filepath.Join(s.DirectoryProvider.GetOfficialDatabaseDockerDir(), s.Config.OfficialDatabaseComposeFileName)
+	appBytes, err := s.OsWrapper.ReadFile(composeFilePath)
 	if err != nil {
 		return u.Logger.NewError(err.Error(), "compose_file_path", composeFilePath)
 	}
@@ -171,10 +167,18 @@ func (s *SystemConfigMigrationsProviderImpl) createOfficialDatabaseAppEntryIfNot
 	if err != nil {
 		return err
 	}
+	postgres, exists, err := s.ComposeExtractor.ExtractPostgresService(appBytes)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return u.Logger.NewError("official database compose file has no PostgreSQL service", "compose_file_path", composeFilePath)
+	}
+	_, version, _ := u.SplitTag(postgres.ImageTag)
 	app := apps_basic.NewRepoApp(
 		u.OfficialMaintainer,
 		u.OfficialDatabaseAppName,
-		PostgresVersion,
+		version,
 		api.Policies.AdminOnlyAccessPolicy,
 		"1",
 		clientId,

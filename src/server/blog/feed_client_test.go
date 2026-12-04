@@ -20,7 +20,21 @@ func TestRSSClient_GetLatestArticleDateReturnsNewestPublicationDate(t *testing.T
 	actual, err := client.GetLatestArticleDate()
 
 	assert.Equal(t, nil, err)
-	assert.Equal(t, time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), actual)
+	assert.Equal(t, time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC), actual)
+}
+
+func TestParsePublicationDateTreatsMidnightAsFollowingDay(t *testing.T) {
+	actual, err := parsePublicationDate("Sun, 04 Oct 2026 00:00:00 +0000")
+
+	assert.Nil(t, err)
+	assert.Equal(t, time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC), actual)
+}
+
+func TestParsePublicationDatePreservesPublicationTime(t *testing.T) {
+	actual, err := parsePublicationDate("Sun, 04 Oct 2026 15:30:00 +0000")
+
+	assert.Nil(t, err)
+	assert.Equal(t, time.Date(2026, 10, 4, 15, 30, 0, 0, time.UTC), actual)
 }
 
 func TestMockFeedClient_ReturnsDateFrom24HoursAgo(t *testing.T) {

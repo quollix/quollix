@@ -2,3 +2,25 @@
     width: 250px;
     max-width: 100%;
 }
+
+.alert-status-indicator {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+    background-color: #6c757d;
+    vertical-align: middle;
+}
+
+.alert-status-indicator-healthy {
+    background-color: #28a745;
+}
+
+.alert-status-indicator-pending {
+    background-color: #ffc107;
+}
+
+.alert-status-indicator-firing {
+    background-color: var(--alert-color);
+}

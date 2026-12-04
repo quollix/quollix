@@ -5,6 +5,7 @@ import (
 
 	"server/configs"
 
+	"github.com/quollix/common/quollix/api"
 	u "github.com/quollix/common/utils"
 )
 
@@ -27,6 +28,14 @@ type RuntimeState struct {
 	DiskUsage         AlertRuntimeState
 	CertificateExpiry AlertRuntimeState
 	QuollixErrors     AlertRuntimeState
+}
+
+func (s *RuntimeState) HasEnabledFiringAlert(settings *api.AlertSettings) bool {
+	return settings.CPUUsageEnabled && s.CPUUsage.Status == AlertStatusFiring ||
+		settings.MemoryUsageEnabled && s.MemoryUsage.Status == AlertStatusFiring ||
+		settings.DiskUsageEnabled && s.DiskUsage.Status == AlertStatusFiring ||
+		settings.CertificateExpiryEnabled && s.CertificateExpiry.Status == AlertStatusFiring ||
+		settings.QuollixErrorsEnabled && s.QuollixErrors.Status == AlertStatusFiring
 }
 
 type StateRepository interface {

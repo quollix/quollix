@@ -34,6 +34,7 @@ import (
 
 type HandlerRegisterer struct {
 	AlertSettingsHandler         *alerts.AlertSettingsHandler
+	DevelopmentAlertHandler      *alerts.DevelopmentAlertHandler
 	LoggingHandler               *logging.Handler
 	MetricsHandler               *metrics.Handler
 	ObservabilitySettingsHandler *observability.SettingsHandler
@@ -285,6 +286,7 @@ func (h *HandlerRegisterer) developmentRoutes() []users.Route {
 		{Path: api.Paths.BackendLogsWipe, HandlerFunc: h.LoggingHandler.WipeLogs, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.BackendReloadFrontendTemplatesFromFileSystem, HandlerFunc: h.TemplateHandler.ReloadFrontendTemplatesFromFileSystemHandler, AccessLevel: tools.AnonymousLevel},
 		{Path: api.Paths.BackendResetTestState, HandlerFunc: h.TestStateReset.ResetTestStateHandler, AccessLevel: tools.AnonymousLevel},
+		{Path: api.Paths.BackendDevelopmentAlertsToggleFiring, HandlerFunc: h.DevelopmentAlertHandler.ToggleFiringAlert, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.BackendStoreReloadPublishedApps, HandlerFunc: h.AppStoreHandler.ReloadLocalAppsHandler, AccessLevel: tools.AdminLevel},
 	}
 }

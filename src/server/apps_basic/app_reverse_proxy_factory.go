@@ -64,8 +64,9 @@ func (h appProxyErrorHandler) Write(p []byte) (int, error) {
 }
 
 func (h appProxyErrorHandler) logProxyFailure(message string) {
-	if strings.Contains(strings.ToLower(message), "connection refused") {
-		// An app may be accessed before its container has finished starting.
+	lowerMessage := strings.ToLower(message)
+	if strings.Contains(lowerMessage, "connection refused") || strings.Contains(lowerMessage, "no such host") {
+		// These transient startup and DNS failures can occur during normal operation and should not trigger error alerts.
 		u.Logger.Warn(message, "app", h.appName, "upstream", h.upstream)
 	} else {
 		u.Logger.Error(message, "app", h.appName, "upstream", h.upstream)

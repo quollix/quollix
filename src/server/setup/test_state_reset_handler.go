@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"sync"
 
+	"server/alerts"
 	"server/app_store"
 	"server/apps_basic"
 	"server/configs"
@@ -33,6 +34,7 @@ var (
 )
 
 type TestStateResetHandler struct {
+	DevelopmentStateRepository *alerts.DevelopmentStateRepository
 	ContainerMetricsMonitor    apps_basic.ContainerMetricsMonitor
 	VolumeMetricsMonitor       apps_basic.VolumeMetricsMonitor
 	ContainerLogMonitor        apps_basic.ContainerLogMonitor
@@ -47,6 +49,7 @@ func (d *TestStateResetHandler) ResetTestStateHandler(w http.ResponseWriter, r *
 }
 
 func (d *TestStateResetHandler) resetTestState() {
+	d.DevelopmentStateRepository.Reset()
 	d.ContainerMetricsMonitor.StopMonitoring()
 	d.VolumeMetricsMonitor.StopMonitoring()
 	d.ContainerLogMonitor.StopMonitoring()

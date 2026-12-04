@@ -115,6 +115,14 @@ var TestQuollixRestartCmd = &cobra.Command{
 	},
 }
 
+var TestOfficialDatabaseUpgradeCmd = &cobra.Command{
+	Use:   "official-database-upgrade",
+	Short: "verify the official PostgreSQL database upgrades across major versions",
+	Run: func(cmd *cobra.Command, args []string) {
+		TestOfficialDatabaseUpgrade()
+	},
+}
+
 var TestInitialAdminPasswordCmd = &cobra.Command{
 	Use:   "initial-admin-password",
 	Short: "verify generated initial admin password login",
@@ -173,6 +181,7 @@ func ConfigureTestCmd() {
 		TestBehindProxyCmd,
 		TestProdCmd,
 		TestQuollixRestartCmd,
+		TestOfficialDatabaseUpgradeCmd,
 		TestInitialAdminPasswordCmd,
 		TestSpecialPasswordsCmd,
 		TestIntegrationCmd,

@@ -28,6 +28,13 @@ func (b *FrameBrowser) ClickBlogNewsIcon() *FrameType {
 	return b.Frame
 }
 
+func (b *FrameBrowser) ClickDevelopmentFiringAlertToggle() *FrameType {
+	b.DoAndWaitDOMContentLoaded(func() {
+		assert.Nil(b.Frame.T, b.Frame.Page.ClickElementWithin("#toggle-firing-alert-button", browserTimeout))
+	})
+	return b.Frame
+}
+
 func (b *FrameBrowser) DoAndWaitDOMContentLoaded(action func()) {
 	assert.Nil(b.Frame.T, b.Frame.Page.DoAndWaitLoad(func() error {
 		action()

@@ -59,6 +59,11 @@ func (b *BackupServiceImpl) CreateBackup(appId int, description string) error {
 	if err != nil {
 		return err
 	}
+	if b.AppDetector.IsOfficialDatabaseApp(app.AppName) {
+		if err = b.DatabaseConnector.Disconnect(); err != nil {
+			return err
+		}
+	}
 
 	if err = b.DatabaseIndependentRuntime.StopApp(spec); err != nil {
 		return err
@@ -170,6 +175,11 @@ func (b *BackupServiceImpl) RestoreBackup(request api.BackupOperationRequest) (*
 	volumes, containerNames, err := b.ComposeExtractor.Extract(snapshot.DockerComposeYamlContent)
 	if err != nil {
 		return nil, err
+	}
+	if b.AppDetector.IsOfficialDatabaseApp(backupInfo.AppName) {
+		if err = b.DatabaseConnector.Disconnect(); err != nil {
+			return nil, err
+		}
 	}
 
 	b.DockerService.StopAppContainers(containerNames)

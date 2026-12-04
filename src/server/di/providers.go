@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"server/alerts"
 	"server/app_store"
 	"server/apps_basic"
 	"server/blog"
@@ -30,6 +31,17 @@ func NewLogSink(client logging.VictoriaLogsClient) logging.LogSink {
 
 func NewGlobalConfig() *tools.GlobalConfig {
 	return tools.NewGlobalConfigFromEnv()
+}
+
+func NewAlertStateRepository(
+	config *tools.GlobalConfig,
+	persistentRepository *alerts.StateRepositoryImpl,
+	developmentRepository *alerts.DevelopmentStateRepository,
+) alerts.StateRepository {
+	if config.UseMockAlertStateRepository {
+		return developmentRepository
+	}
+	return persistentRepository
 }
 
 func GetLogger(config *tools.GlobalConfig) deepstack.DeepStackLogger {

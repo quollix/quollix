@@ -3,6 +3,7 @@ package pages
 import (
 	"net/http"
 
+	"server/alerts"
 	"server/apps_basic"
 	"server/blog"
 	"server/configs"
@@ -28,11 +29,13 @@ type PageRenderRequest struct {
 }
 
 type PageRendererImpl struct {
-	Config            *tools.GlobalConfig
-	BlogService       blog.BlogService
-	ConfigsService    configs.ConfigsService
-	FrontendEngine    frontend.EngineService
-	OperationRegistry apps_basic.OperationRegistry
+	Config                  *tools.GlobalConfig
+	AlertStateRepository    alerts.StateRepository
+	AlertSettingsRepository alerts.AlertSettingsRepository
+	BlogService             blog.BlogService
+	ConfigsService          configs.ConfigsService
+	FrontendEngine          frontend.EngineService
+	OperationRegistry       apps_basic.OperationRegistry
 }
 
 type Auth struct {
@@ -45,6 +48,7 @@ type PageGlobals struct {
 	Auth                Auth
 	Config              *tools.GlobalConfig
 	HasUnreadBlogPosts  bool
+	HasFiringAlerts     bool
 	Host                string
 	InfoIconRedirectUrl string
 }
@@ -74,12 +78,24 @@ func (p *PageRendererImpl) RenderPage(request PageRenderRequest) {
 	}
 
 	hasUnreadBlogPosts := false
+	hasFiringAlerts := false
 	if user != nil && user.IsAdmin {
 		hasUnreadBlogPosts, err = p.BlogService.HasUnreadPosts(user.LastBlogCheck)
 		if err != nil {
 			p.PageCreationFailed(request.ResponseWriter, err)
 			return
 		}
+		alertState, readErr := p.AlertStateRepository.Read()
+		if readErr != nil {
+			p.PageCreationFailed(request.ResponseWriter, readErr)
+			return
+		}
+		alertSettings, readErr := p.AlertSettingsRepository.Read()
+		if readErr != nil {
+			p.PageCreationFailed(request.ResponseWriter, readErr)
+			return
+		}
+		hasFiringAlerts = alertState.HasEnabledFiringAlert(alertSettings)
 	}
 
 	host, err := p.ConfigsService.GetBaseDomain()
@@ -95,6 +111,7 @@ func (p *PageRendererImpl) RenderPage(request PageRenderRequest) {
 			Auth:                auth,
 			Config:              p.Config,
 			HasUnreadBlogPosts:  hasUnreadBlogPosts,
+			HasFiringAlerts:     hasFiringAlerts,
 			Host:                host,
 			InfoIconRedirectUrl: infoIconRedirectUrl(request.InfoIconRedirectPath, auth.IsAdmin),
 		},

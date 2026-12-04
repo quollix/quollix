@@ -51,12 +51,17 @@ func (c *AlertChecksImpl) CheckCertificateExpiry(state *RuntimeState) error {
 	details := fmt.Sprintf(
 		"Certificate expiration date: %s\nTime until expiration: %s",
 		expirationDate.UTC().Format(time.RFC3339),
-		remaining.Round(time.Second),
+		formatCertificateTimeRemaining(remaining),
 	)
 	if target == AlertStatusFiring {
 		details += "\nUpload a renewed certificate or generate one via DNS-01 in Settings."
 	}
 	return c.changeAlertState(certificateAlertName, &state.CertificateExpiry, target, details)
+}
+
+func formatCertificateTimeRemaining(remaining time.Duration) string {
+	hours := int(remaining.Hours())
+	return fmt.Sprintf("%d days %d hours", hours/24, hours%24)
 }
 
 func (c *AlertChecksImpl) CheckQuollixErrors(state *RuntimeState) error {

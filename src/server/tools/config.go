@@ -77,11 +77,14 @@ type GlobalConfig struct {
 	ForceFlushMetricsAfterPush            bool
 	PrintCommandOutput                    bool
 	ShouldRunMaintenanceAgent             bool
+	ShouldRunAlertAgent                   bool
 	DeployOfficialDatabaseWithPortExposed bool
 	RedirectHttpToHttps                   bool
 	AppForwardedProto                     string
 	DatabaseHostName                      string
+	OfficialDatabaseComposeFileName       string
 	ExposeDevelopmentRoutes               bool
+	UseMockAlertStateRepository           bool
 	CreateDatabaseSnapshotOnStartup       bool
 	PruneDockerSystemDuringMaintenance    bool
 	UseDevelopmentLogger                  bool
@@ -91,6 +94,6 @@ type GlobalConfig struct {
 	UseMockWildcardCertificateService     bool
 	MockRSSClient                         bool
 	BlogURL                               string
-	UseExternalDatabase                   bool
+	UseQuollixManagedDatabase             bool
 	AllowInsecureOidcProviderTls          bool
 }

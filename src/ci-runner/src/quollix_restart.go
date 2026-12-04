@@ -47,7 +47,7 @@ func testQuollixRestart() error {
 
 	Tr.Cmd().Run("docker rm -f %s", BrandAppContainerName)
 	Tr.Cmd().Dir(ServerDir).Run("%s", getDockerCommand(envVars))
-	Tr.WaitForWebPageToBeReady(localBrandAppUrl)
+	Tr.WaitForWebPageToBeReady(localHealthUrl)
 	return checkRestartTestAppAccess(client, cookie)
 }
 

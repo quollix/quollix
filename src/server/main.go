@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"runtime/debug"
 
 	"server/apps_basic"
 	"server/di"
@@ -27,6 +28,12 @@ func main() {
 }
 
 func runMain(run func() error) {
+	defer func() {
+		if recoveredValue := recover(); recoveredValue != nil {
+			u.Logger.Error("application panicked", "panic_cause", recoveredValue, "stack", string(debug.Stack()))
+			os.Exit(1)
+		}
+	}()
 	if err := run(); err != nil {
 		u.Logger.Error(err, "error", "application failed to start")
 		os.Exit(1)
@@ -47,6 +54,9 @@ func prepareServer(deps *di.Dependencies) error {
 		return err
 	}
 	if err := deps.SystemConfigMigrator.Run(); err != nil {
+		return err
+	}
+	if err := deps.OfficialDatabaseUpgrader.UpgradeIfNeeded(); err != nil {
 		return err
 	}
 	if deps.Config.CreateDatabaseSnapshotOnStartup {
@@ -78,7 +88,11 @@ func runServer(deps *di.Dependencies) error {
 		return err
 	}
 	deps.MaintenanceAgent.StartMaintenanceAgentDaemon()
-	deps.AlertAgent.StartAlertAgentDaemon()
+	if deps.Config.ShouldRunAlertAgent {
+		deps.AlertAgent.StartAlertAgentDaemon()
+	} else {
+		u.Logger.Warn("alert agent is not started because it is disabled by the current profile")
+	}
 	deps.BlogAgent.StartBlogAgentDaemon()
 	if err := deps.TimezoneProvider.InitializeIanaTimezones(); err != nil {
 		return err

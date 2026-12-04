@@ -22,6 +22,7 @@ const defaultPostgresUser = "postgres"
 type PostgresService struct {
 	ServiceName   string
 	ContainerName string
+	ImageTag      string
 	ImageMajor    int
 	User          string
 	DataVolume    string
@@ -85,6 +86,7 @@ func (e *ComposeDatabaseExtractorImpl) ExtractPostgresService(composeContent []b
 	return &PostgresService{
 		ServiceName:   service.ServiceName,
 		ContainerName: service.ContainerName,
+		ImageTag:      extractImageTag(service.Image),
 		ImageMajor:    imageMajor,
 		User:          user,
 		DataVolume:    dataVolume,

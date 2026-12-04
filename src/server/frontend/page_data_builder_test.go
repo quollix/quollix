@@ -740,10 +740,10 @@ func TestBuildAlertsPage_ReturnsSettingsAndAlertRows(t *testing.T) {
 		QuollixErrorsEnabled:     true,
 	}
 	state := &alerts.RuntimeState{
-		CPUUsage:          alerts.AlertRuntimeState{Status: alerts.AlertStatusPending},
-		MemoryUsage:       alerts.AlertRuntimeState{Status: alerts.AlertStatusFiring},
+		CPUUsage:          alerts.AlertRuntimeState{Status: alerts.AlertStatusFiring},
+		MemoryUsage:       alerts.AlertRuntimeState{Status: alerts.AlertStatusPending},
 		DiskUsage:         alerts.AlertRuntimeState{Status: alerts.AlertStatusHealthy},
-		CertificateExpiry: alerts.AlertRuntimeState{Status: alerts.AlertStatusFiring},
+		CertificateExpiry: alerts.AlertRuntimeState{Status: alerts.AlertStatusHealthy},
 		QuollixErrors:     alerts.AlertRuntimeState{Status: alerts.AlertStatusPending},
 	}
 	settingsRepo.EXPECT().Read().Return(settings, nil)
@@ -752,13 +752,48 @@ func TestBuildAlertsPage_ReturnsSettingsAndAlertRows(t *testing.T) {
 	pageContent, err := testObjects.Builder.BuildAlertsPage()
 	assert.Nil(t, err)
 	assert.Equal(t, settings, pageContent.Settings)
+	assert.True(t, pageContent.HasFiringAlerts)
 	assert.Equal(t, []AlertRow{
-		{Id: "cpu", Name: "Host CPU usage", Enabled: true, Status: "pending"},
+		{Id: "cpu", Name: "Host CPU usage", Enabled: true, Status: "firing"},
 		{Id: "memory", Name: "Host memory usage", Enabled: false, Status: "unknown"},
 		{Id: "disk", Name: "Host disk usage", Enabled: true, Status: "healthy"},
 		{Id: "certificate", Name: "Certificate expiration", Enabled: false, Status: "unknown"},
 		{Id: "quollix-errors", Name: "Quollix errors", Enabled: true, Status: "pending"},
 	}, pageContent.Alerts)
+}
+
+func TestBuildAlertsPage_PendingAlertsDoNotSetFiringIndicator(t *testing.T) {
+	testObjects := getTestObjects(t)
+	settingsRepo := alerts.NewAlertSettingsRepositoryMock(t)
+	stateRepo := alerts.NewStateRepositoryMock(t)
+	testObjects.Builder.AlertSettingsRepository = settingsRepo
+	testObjects.Builder.AlertStateRepository = stateRepo
+
+	settingsRepo.EXPECT().Read().Return(&api.AlertSettings{CPUUsageEnabled: true}, nil)
+	stateRepo.EXPECT().Read().Return(&alerts.RuntimeState{
+		CPUUsage: alerts.AlertRuntimeState{Status: alerts.AlertStatusPending},
+	}, nil)
+
+	pageContent, err := testObjects.Builder.BuildAlertsPage()
+	assert.Nil(t, err)
+	assert.False(t, pageContent.HasFiringAlerts)
+}
+
+func TestBuildAlertsPage_DisabledFiringAlertsDoNotSetFiringIndicator(t *testing.T) {
+	testObjects := getTestObjects(t)
+	settingsRepo := alerts.NewAlertSettingsRepositoryMock(t)
+	stateRepo := alerts.NewStateRepositoryMock(t)
+	testObjects.Builder.AlertSettingsRepository = settingsRepo
+	testObjects.Builder.AlertStateRepository = stateRepo
+
+	settingsRepo.EXPECT().Read().Return(&api.AlertSettings{CPUUsageEnabled: false}, nil)
+	stateRepo.EXPECT().Read().Return(&alerts.RuntimeState{
+		CPUUsage: alerts.AlertRuntimeState{Status: alerts.AlertStatusFiring},
+	}, nil)
+
+	pageContent, err := testObjects.Builder.BuildAlertsPage()
+	assert.Nil(t, err)
+	assert.False(t, pageContent.HasFiringAlerts)
 }
 
 func TestBuildUserEditPageData(t *testing.T) {

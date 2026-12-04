@@ -34,6 +34,7 @@ type DockerService interface {
 	StopAppContainer(maintainer, appName, composeFilePath string)
 	StopAppContainers(containerNames []string)
 	RemoveVolumes(volumes []string)
+	IsContainerRunning(containerName string) (bool, error)
 
 	DoesDockerImageExist(dockerImageName string) (bool, error)
 	BuildDockerImage(nameWithTag, dockerfilePath string, protectFromMaintenancePrune bool) error
@@ -41,6 +42,25 @@ type DockerService interface {
 
 type DockerServiceImpl struct {
 	CommandRunner CommandRunner
+}
+
+func (d *DockerServiceImpl) IsContainerRunning(containerName string) (bool, error) {
+	output, err := d.CommandRunner.RunCommand("docker", "inspect", "--format", "{{.State.Running}}", containerName)
+	if err != nil {
+		commandOutput := strings.ToLower(output.Combined())
+		if strings.Contains(commandOutput, "no such object") || strings.Contains(commandOutput, "no such container") {
+			return false, nil
+		}
+		return false, err
+	}
+	switch strings.TrimSpace(output.Stdout) {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return false, u.Logger.NewError("unexpected docker container state", "container_name", containerName, "state", strings.TrimSpace(output.Stdout))
+	}
 }
 
 func (d *DockerServiceImpl) StopAppContainers(containerNames []string) {

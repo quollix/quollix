@@ -18,7 +18,10 @@
                         <input id="alert-{{.Id}}-enabled" name="{{.Id}}_enabled" type="checkbox"
                             aria-label="Enable {{.Name}} alert" {{if .Enabled}}checked{{end}} />
                     </td>
-                    <td><span class="alert-status alert-status-{{.Status}}">{{.Status}}</span></td>
+                    <td>
+                        <span class="alert-status-indicator alert-status-indicator-{{.Status}}" aria-hidden="true"></span>
+                        <span class="alert-status alert-status-{{.Status}}">{{.Status}}</span>
+                    </td>
                 </tr>
                 {{end}}
             </tbody>

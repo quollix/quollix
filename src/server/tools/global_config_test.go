@@ -41,3 +41,24 @@ func TestNewGlobalConfigFromEnv_AppForwardedProtoDefaultsToHttpsForUnknownValues
 	config := NewGlobalConfigFromEnv()
 	assert.Equal(t, AppForwardedProtoHttps, config.AppForwardedProto)
 }
+
+func TestNewGlobalConfigFromEnv_DevPostgresComposeFile(t *testing.T) {
+	tests := []struct {
+		name         string
+		profile      string
+		filename     string
+		expectedFile string
+	}{
+		{name: "dev default", profile: DevProfile, expectedFile: "docker-compose.yml"},
+		{name: "dev override", profile: DevProfile, filename: "docker-compose-18.yml", expectedFile: "docker-compose-18.yml"},
+		{name: "ignored outside dev", filename: "docker-compose-18.yml", expectedFile: "docker-compose.yml"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("PROFILE", test.profile)
+			t.Setenv(DevPostgresFilenameEnvVar, test.filename)
+			config := NewGlobalConfigFromEnv()
+			assert.Equal(t, test.expectedFile, config.OfficialDatabaseComposeFileName)
+		})
+	}
+}

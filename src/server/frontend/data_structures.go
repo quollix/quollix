@@ -223,8 +223,9 @@ type MaintenancePage struct {
 }
 
 type AlertsPage struct {
-	Settings *api.AlertSettings
-	Alerts   []AlertRow
+	Settings        *api.AlertSettings
+	Alerts          []AlertRow
+	HasFiringAlerts bool
 }
 
 type AlertRow struct {

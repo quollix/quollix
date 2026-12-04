@@ -134,6 +134,32 @@ services:
 	assert.False(t, dockerContainerExists(sampleContainerName))
 }
 
+func TestDockerService_IsContainerRunning(t *testing.T) {
+	_ = exec.Command("docker", "rm", "-f", sampleContainerName).Run()
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", sampleContainerName).Run() })
+
+	running, err := dockerService.IsContainerRunning(sampleContainerName)
+	assert.Nil(t, err)
+	assert.False(t, running)
+
+	_, err = exec.Command(
+		"docker", "run", "-d",
+		"--name", sampleContainerName,
+		"alpine:latest",
+		"sh", "-c", "while true; do sleep 60; done",
+	).CombinedOutput()
+	assert.Nil(t, err)
+
+	running, err = dockerService.IsContainerRunning(sampleContainerName)
+	assert.Nil(t, err)
+	assert.True(t, running)
+
+	assert.Nil(t, exec.Command("docker", "stop", sampleContainerName).Run())
+	running, err = dockerService.IsContainerRunning(sampleContainerName)
+	assert.Nil(t, err)
+	assert.False(t, running)
+}
+
 func dockerContainerExists(containerName string) bool {
 	_, err := exec.Command("docker", "inspect", containerName).CombinedOutput()
 	return err == nil

@@ -47,6 +47,7 @@ type Dependencies struct {
 	BlogAgent                   blog.Agent
 	ResticDockerImageService    backup_server.ResticDockerImageService
 	SystemConfigMigrator        system_config_migrations.SystemConfigMigrator
+	OfficialDatabaseUpgrader    app_migrations.OfficialDatabaseUpgrader
 	DatabaseSnapshotRepository  u.DatabaseSnapshotRepository
 	HandlerRegisterer           *setup.HandlerRegisterer
 	AppManager                  apps_basic.AppService
@@ -128,6 +129,7 @@ var SharedSet = wire.NewSet(
 	NewOfficialMaintainerPublicKey,
 	NewRouter,
 	NewGlobalConfig,
+	NewAlertStateRepository,
 	GetLogger,
 	NewWildcardCertificateService,
 	NewVersionValidator,
@@ -199,6 +201,7 @@ var SharedSet = wire.NewSet(
 	wire.Struct(new(app_migrations.ComposeDatabaseExtractorImpl), "*"),
 	wire.Struct(new(app_migrations.AppMigrationCommandExecutorImpl), "*"),
 	wire.Struct(new(app_migrations.AppDatabaseMigratorImpl), "*"),
+	wire.Struct(new(app_migrations.OfficialDatabaseUpgraderImpl), "*"),
 	wire.Struct(new(configs.EmailRepoImpl), "*"),
 	wire.Struct(new(certificates2.CertificatePersisterImpl), "*"),
 	wire.Struct(new(backup_server.ResticSnapshotsParserImpl), "*"),
@@ -245,7 +248,9 @@ var SharedSet = wire.NewSet(
 	wire.Struct(new(alerts.AlertSettingsRepositoryImpl), "*"),
 	wire.Struct(new(alerts.AlertSettingsServiceImpl), "*"),
 	wire.Struct(new(alerts.AlertSettingsHandler), "*"),
+	wire.Struct(new(alerts.DevelopmentAlertHandler), "*"),
 	wire.Struct(new(alerts.StateRepositoryImpl), "*"),
+	alerts.NewDevelopmentStateRepository,
 	wire.Struct(new(alerts.NotifierImpl), "*"),
 	wire.Struct(new(alerts.AlertChecksImpl), "*"),
 	wire.Struct(new(alerts.AlertAgentImpl), "*"),
@@ -278,6 +283,7 @@ var SharedSet = wire.NewSet(
 	wire.Bind(new(app_migrations.ComposeDatabaseExtractor), new(*app_migrations.ComposeDatabaseExtractorImpl)),
 	wire.Bind(new(app_migrations.AppMigrationCommandExecutor), new(*app_migrations.AppMigrationCommandExecutorImpl)),
 	wire.Bind(new(app_migrations.AppDatabaseMigrator), new(*app_migrations.AppDatabaseMigratorImpl)),
+	wire.Bind(new(app_migrations.OfficialDatabaseUpgrader), new(*app_migrations.OfficialDatabaseUpgraderImpl)),
 	wire.Bind(new(apps_basic.ComposeSecretExtractor), new(*apps_basic.ComposeExtractorImpl)),
 	wire.Bind(new(apps_advanced.AppsServiceAdvanced), new(*apps_advanced.AppsServiceAdvancedImpl)),
 	wire.Bind(new(app_store.AppStoreService), new(*app_store.AppStoreServiceImpl)),
@@ -303,7 +309,6 @@ var SharedSet = wire.NewSet(
 	wire.Bind(new(alerts.VictoriaAlertQueries), new(*alerts.VictoriaAlertQueriesImpl)),
 	wire.Bind(new(alerts.AlertSettingsRepository), new(*alerts.AlertSettingsRepositoryImpl)),
 	wire.Bind(new(alerts.AlertSettingsService), new(*alerts.AlertSettingsServiceImpl)),
-	wire.Bind(new(alerts.StateRepository), new(*alerts.StateRepositoryImpl)),
 	wire.Bind(new(alerts.Notifier), new(*alerts.NotifierImpl)),
 	wire.Bind(new(alerts.AlertChecks), new(*alerts.AlertChecksImpl)),
 	wire.Bind(new(alerts.AlertAgent), new(*alerts.AlertAgentImpl)),

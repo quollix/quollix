@@ -9,6 +9,11 @@ window.reloadFrontend = async () => {
   if (ok) window.reloadPageAndShowSnackbar("Frontend templates reloaded successfully.");
 }
 
+window.toggleFiringAlert = async (path) => {
+  const ok = await window.apiPost(path, null)
+  if (ok) window.reloadPageAndShowSnackbar("Development alert state toggled.")
+}
+
 window.flushLogs = async () => {
   const ok = await window.apiPost('{{ $.Static.Paths.BackendLogsFlush }}', null)
   if (ok) window.showSnackbar("Logs flushed successfully.")

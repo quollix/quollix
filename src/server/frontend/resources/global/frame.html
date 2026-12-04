@@ -28,6 +28,8 @@
 
                 {{ if .Globals.Config.ExposeDevelopmentRoutes }}
                 {{ if .Globals.Auth.IsAdmin }}
+                <button id="toggle-firing-alert-button" class="lean" type="button"
+                    onclick="toggleFiringAlert('{{.Static.Paths.BackendDevelopmentAlertsToggleFiring}}')">Toggle firing alert</button>
                 <button id="wipe-logs-button" class="lean" onclick="wipeLogs()">Empty Logs</button>
                 <button id="wipe-metrics-button" class="lean" onclick="wipeMetrics()">Empty Metrics</button>
                 {{ end }}
@@ -149,7 +151,7 @@
 
                     <li>
                         <details id="sidebar-group-system">
-                            <summary><i class="mdi mdi-server-outline"></i>System</summary>
+                            <summary><i class="mdi mdi-server-outline"></i>System{{if .Globals.HasFiringAlerts}}<i id="sidebar-system-alert-indicator" class="mdi mdi-circle alert-unhealthy-indicator" aria-label="Firing alerts"></i>{{end}}</summary>
                             <ul>
                                 <li><a id="sidebar-link-terminal" class="sub-item"
                                         href="{{ $.Static.Paths.FrontendTerminalApps }}"><i
@@ -159,7 +161,7 @@
                                 </li>
                                 <li><a id="sidebar-link-alerts" class="sub-item"
                                         href="{{ $.Static.Paths.FrontendAlerts }}"><i
-                                            class="mdi mdi-bell-outline"></i>Alerts</a></li>
+                                            class="mdi mdi-bell-outline"></i>Alerts{{if .Globals.HasFiringAlerts}}<i id="sidebar-alerts-alert-indicator" class="mdi mdi-circle alert-unhealthy-indicator" aria-label="Firing alerts"></i>{{end}}</a></li>
                                 <li><a id="sidebar-link-settings" class="sub-item"
                                         href="{{ $.Static.Paths.FrontendSettings }}"><i
                                             class="mdi mdi-cog-outline"></i>Settings</a></li>

@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -56,7 +57,12 @@ func (m *MetricsMonitorImpl) run(stop <-chan struct{}) {
 		err := m.CollectionService.CollectAndPush()
 		m.cycleMutex.Unlock()
 		if err != nil {
-			u.Logger.Error(err)
+			if strings.Contains(strings.ToLower(err.Error()), "no such host") {
+				// DNS resolution can fail briefly during normal operation and should not trigger error alerts.
+				u.Logger.Warn(err)
+			} else {
+				u.Logger.Error(err)
+			}
 		}
 		nextInterval, err := m.readInterval()
 		if err != nil {

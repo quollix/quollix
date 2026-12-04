@@ -5,10 +5,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	commonDeploy "github.com/quollix/common/deploy"
 )
 
 var (
 	localBrandAppUrl              = "https://quollix.localhost"
+	localHealthUrl                = localBrandAppUrl + commonDeploy.HealthPath
 	BrandAppContainerName         = "quollix_quollix_quollix"
 	OfficialDatabaseContainerName = "quollix_postgres_postgres"
 	OfficialDatabaseNetworkName   = "quollix_postgres"
