@@ -6,7 +6,8 @@ import (
 )
 
 var (
-	LegacyRemoteBackupFolderPath            = "./backups"
+	LegacyRemoteBackupFolderPath            = "backups"
+	DefaultRemoteBackupFolderPath           = "quollix-backups"
 	RelativeBackupRepoPathInResticContainer = "backups"
 	AbsoluteBackupRepoPathInResticContainer = "/" + RelativeBackupRepoPathInResticContainer
 	BackupDockerVolumeName                  = "backups"

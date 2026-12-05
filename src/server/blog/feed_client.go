@@ -72,10 +72,6 @@ func parsePublicationDate(value string) (time.Time, error) {
 	value = strings.TrimSpace(value)
 	for _, layout := range []string{time.RFC1123Z, time.RFC1123, time.RFC822Z, time.RFC822} {
 		if parsed, err := time.Parse(layout, value); err == nil {
-			// Blog articles are date-only, so midnight means the article's publication date. Treat it as the following day so a same-day admin check cannot mark it as read.
-			if parsed.Hour() == 0 && parsed.Minute() == 0 && parsed.Second() == 0 && parsed.Nanosecond() == 0 {
-				parsed = parsed.AddDate(0, 0, 1)
-			}
 			return parsed.UTC(), nil
 		}
 	}

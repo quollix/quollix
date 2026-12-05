@@ -104,7 +104,7 @@ func GetSampleRemoteRepo() *api.BackupServerConfigs {
 		SshPassword:        "sshpassword",
 		SshKnownHosts:      "sample-value",
 		EncryptionPassword: "restic-password",
-		BackupFolderPath:   tools.LegacyRemoteBackupFolderPath,
+		BackupFolderPath:   tools.DefaultRemoteBackupFolderPath,
 	}
 }
 

@@ -108,7 +108,7 @@ func TestBackupsAreIsolatedByRemoteFolder(t *testing.T) {
 	assert.Nil(t, CreateSampleBackup(t, client))
 	assertAppsNumbersInBackupRepo(t, client, 1)
 
-	repo.BackupFolderPath = "./backups2"
+	repo.BackupFolderPath = "backups2"
 	configureBackupRepoWithSettings(t, client, repo)
 	assertAppsNumbersInBackupRepo(t, client, 0)
 	assert.Nil(t, CreateSampleBackup(t, client))

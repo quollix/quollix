@@ -101,9 +101,17 @@ func (a *FrameAssertions) ElementPresent(selector string) *FrameType {
 }
 
 func (a *FrameAssertions) ElementNotPresent(selector string) *FrameType {
-	exists, _, err := a.Frame.Page.Has(selector)
+	err := u.Eventually(func() error {
+		exists, _, err := a.Frame.Page.Has(selector)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return u.Logger.NewError("element is still present", "selector", selector)
+		}
+		return nil
+	})
 	assert.Nil(a.Frame.T, err)
-	assert.False(a.Frame.T, exists)
 	return a.Frame
 }
 
@@ -117,17 +125,7 @@ func (a *FrameAssertions) BlogNewsUnread() *FrameType {
 }
 
 func (a *FrameAssertions) BlogNewsRead() *FrameType {
-	err := u.EventuallyWithTimeout(browserTimeout, 50*time.Millisecond, func() error {
-		exists, _, err := a.Frame.Page.Has("#blog-news-button .blog-unread-indicator")
-		if err != nil {
-			return err
-		}
-		if exists {
-			return fmt.Errorf("blog unread indicator is still visible")
-		}
-		return nil
-	})
-	assert.Nil(a.Frame.T, err)
+	a.ElementNotPresent("#blog-news-button .blog-unread-indicator")
 
 	button := a.Frame.Page.MustElement("#blog-news-button")
 	title := button.MustAttribute("title")

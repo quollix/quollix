@@ -61,5 +61,6 @@ func (s *SystemConfigMigrationsProviderImpl) List() []func() error {
 		s.createAlertConfiguration,
 		s.createBroadcastEmailTemplate,
 		s.createLatestBlogArticleDate,
+		s.removeLeadingDotFromBackupFolderPath,
 	}
 }

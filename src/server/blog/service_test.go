@@ -70,23 +70,25 @@ func TestBlogService_RefreshLatestArticleDateIfDueDoesNotFetchWhenRecentAttempt(
 }
 
 func TestBlogService_HasUnreadPosts(t *testing.T) {
-	lastBlogCheck := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	tests := []struct {
+		name              string
+		lastBlogCheck     time.Time
 		latestArticleDate string
 		expected          bool
 	}{
-		{"2026-11-21T00:00:00Z", true},
-		{"2026-11-20T12:00:00Z", false},
+		{"article read on publication day", time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC), "2026-11-21T00:00:00Z", false},
+		{"later publication day remains unread", time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC), "2026-11-22T00:00:00Z", true},
+		{"same day is already read", time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC), "2026-11-20T00:00:00Z", false},
 	}
 
 	for _, test := range tests {
-		t.Run(test.latestArticleDate, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			dependencies := setupBlogServiceTestDependencies(t)
 			defer assertBlogServiceTestExpectations(t, dependencies)
 
 			dependencies.ConfigsRepo.EXPECT().GetConfig(configs.ConfigKeys.LatestBlogArticleDate).Return(test.latestArticleDate, nil)
 
-			actual, err := dependencies.Service.HasUnreadPosts(lastBlogCheck)
+			actual, err := dependencies.Service.HasUnreadPosts(test.lastBlogCheck)
 
 			assert.Nil(t, err)
 			assert.Equal(t, test.expected, actual)

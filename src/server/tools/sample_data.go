@@ -48,7 +48,7 @@ const (
 
 	TestSshServerHost             = "dummy_backup_server"
 	TestSshServerPort             = "2222"
-	TestSshServerBackupsDirectory = "/config/backups" // the actual backups are store also in the config folder, which is a little odd. maybe improve naming? where is the /config path coming from?
+	TestSshServerBackupsDirectory = "/config/quollix-backups"
 )
 
 var (

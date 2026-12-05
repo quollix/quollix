@@ -54,5 +54,10 @@ func (s *BlogServiceImpl) HasUnreadPosts(lastBlogCheck time.Time) (bool, error) 
 		return false, err
 	}
 
-	return latestArticleDate.After(lastBlogCheck), nil
+	return dateInUTC(latestArticleDate).After(dateInUTC(lastBlogCheck)), nil
+}
+
+func dateInUTC(value time.Time) time.Time {
+	value = value.UTC()
+	return time.Date(value.Year(), value.Month(), value.Day(), 0, 0, 0, 0, time.UTC)
 }

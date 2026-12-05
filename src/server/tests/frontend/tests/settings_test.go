@@ -66,7 +66,7 @@ func TestSettingsBackupServerFlow(t *testing.T) {
 	frame := frontend_pages.Setup(t)
 	defer frame.Client.Test.ResetTestState()
 	expected := backup_server.GetSampleRemoteRepo()
-	expected.BackupFolderPath = "./backups2"
+	expected.BackupFolderPath = "backups2"
 
 	page := frame.Pages.GoToSettingsPage().
 		AssertBackupServerFormValues(&api.BackupServerConfigs{}).
