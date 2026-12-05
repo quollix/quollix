@@ -13,7 +13,7 @@ var (
 	PrettyFrontendTimeLayoutWithDay = PrettyFrontendTimeLayout + ", Mon"
 )
 
-const ApplicationVersion = "1.4.3"
+const ApplicationVersion = "1.4.4"
 
 const (
 	SampleRealUserEmail      = "user@example.com"
