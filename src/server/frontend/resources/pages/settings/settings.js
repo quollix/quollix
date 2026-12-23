@@ -47,7 +47,7 @@ window.resetCertificate = async function() {
 }
 
 window.startDnsChallenge = async function() {
-    const confirmed = await confirmDialog(`Request a Let's Encrypt certificate? You must be able to create DNS TXT records for the base domain.`)
+    const confirmed = await confirmDialog(`Request a Let's Encrypt certificate? You must be able to create all listed DNS TXT values for the base domain.`)
     if (!confirmed) return
 
     const response = await window.doRequest('{{ $.Static.Paths.BackendSettingsStartDns01CertificateChallenge }}', null)
@@ -60,14 +60,14 @@ window.startDnsChallenge = async function() {
 
     const data = await response.json()
     const recordName = data.record_name
-    const wildcardKeyAuth = data.wildcard_key_auth
+    const keyAuthValues = data.key_auth_values
 
     const resultContainer = document.getElementById('dns01ChallengeResult')
     const recordNameElement = document.getElementById('dns01ChallengeRecordName')
     const recordValueElement = document.getElementById('dns01ChallengeRecordValue')
 
     recordNameElement.value = recordName || ""
-    recordValueElement.value = wildcardKeyAuth || ""
+    recordValueElement.value = Array.isArray(keyAuthValues) ? keyAuthValues.join('\n') : ""
     resultContainer.style.display = 'block'
 }
 

@@ -3,6 +3,7 @@
 package component
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -132,10 +133,10 @@ func TestBackupsAreIsolatedByRemoteFolder(t *testing.T) {
 
 func TestFileBackupAndRestore(t *testing.T) {
 	fixture := createSampleAppWithBackupAndDeleteIt(t, func(client *api_client.QuollixClient, app *api.AdminAppDto) {
-		appClient := GetAppClient(t, client)
-		assert.Nil(t, StoreStringInSampleApp(appClient, "sample string"))
+		appClient := GetSampleAppClient(t, client)
+		assert.Nil(t, storeStringInSampleApp(appClient, "sample string"))
 
-		appResponseString, err := ReadStringFromSampleApp(appClient)
+		appResponseString, err := readStringFromSampleApp(appClient)
 		assert.Nil(t, err)
 		assert.Equal(t, "sample string", appResponseString)
 	})
@@ -143,8 +144,8 @@ func TestFileBackupAndRestore(t *testing.T) {
 
 	assert.Nil(t, fixture.client.Backups.Restore(fixture.backup.BackupId))
 
-	appClient := GetAppClient(t, fixture.client)
-	appResponseString, err := ReadStringFromSampleApp(appClient)
+	appClient := GetSampleAppClient(t, fixture.client)
+	appResponseString, err := readStringFromSampleApp(appClient)
 	assert.Nil(t, err)
 	assert.Equal(t, "sample string", appResponseString)
 }
@@ -163,7 +164,16 @@ func TestDatabaseBackupAndRestore(t *testing.T) {
 	assert.Equal(t, 1, len(installedApps))
 	postgresApp := installedApps[0]
 
+	app, err := InstallAndStartSample(t, client, tools.SampleAppVersion2Name)
+	assert.Nil(t, err)
+	assert.Nil(t, client.Apps.SetAccessPolicy(app.AppId, api.Policies.AdminOnlyAccessPolicy))
+	assert.Nil(t, client.AppDomains.Add(learningDomain, containerNameForApp(app.AppName)))
+	assert.Nil(t, client.Redirects.Add(sampleRedirectSourceDomain, sampleRedirectTargetDomain))
 	assert.Nil(t, client.Backups.Create(postgresApp.AppId))
+
+	assert.Nil(t, client.Apps.SetAccessPolicy(app.AppId, api.Policies.PublicAccessPolicy))
+	assert.Nil(t, client.AppDomains.Delete(learningDomain))
+	assert.Nil(t, client.Redirects.Delete(sampleRedirectSourceDomain))
 
 	certificateService := certificates.CertificateServiceImpl{}
 	updatedCertificate, err := certificateService.GenerateUniversalSelfSignedCert()
@@ -181,6 +191,15 @@ func TestDatabaseBackupAndRestore(t *testing.T) {
 	assert.Equal(t, 2, len(ListUsers(t, client)))
 	_ = assertPostgresDetails(t, client)
 
+	status, headers, _, err := requestSampleAppWithUrlNoRedirect(learningHttpsUrl, nil)
+	assert.Nil(t, err)
+	assert.Equal(t, http.StatusFound, status)
+	assert.True(t, strings.Contains(headers.Get("Location"), api.Paths.FrontendAppOpen))
+	status, headers, _, err = requestSampleAppWithUrlNoRedirect(sampleRedirectSourceURL, nil)
+	assert.Nil(t, err)
+	assert.Equal(t, http.StatusFound, status)
+	assert.Equal(t, sampleRedirectTargetURL, headers.Get("Location"))
+
 	restoredCertificate, err := client.Certificates.DownloadCertificateBundleBytes()
 	assert.Nil(t, err)
 	assert.Equal(t, certificateLeafBeforeBackup, ExtractLeafCertificateDerBytesFromBundle(t, restoredCertificate))
@@ -191,6 +210,7 @@ func TestRestoreAppMetaData(t *testing.T) {
 	var originalSharedSecret string
 	var originalVersionSecret string
 	fixture := createSampleAppWithBackupAndDeleteIt(t, func(client *api_client.QuollixClient, app *api.AdminAppDto) {
+		assert.Nil(t, client.Apps.SetEnabledProfiles(app.AppId, []string{"editor"}))
 		app.AccessPolicy = api.Policies.PublicAccessPolicy
 		assert.Nil(t, client.Apps.SetAccessPolicy(app.AppId, api.Policies.PublicAccessPolicy))
 		assert.True(t, app.AutomaticUpdatesEnabled)
@@ -199,9 +219,9 @@ func TestRestoreAppMetaData(t *testing.T) {
 		app.AutomaticBackupsEnabled = false
 		assert.Nil(t, client.Apps.UpdateMaintenanceSettings(app.AppId, false, false))
 
-		appClient := GetAppClient(t, client)
-		originalSharedSecret = ReadRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED")
-		originalVersionSecret = ReadRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_VERSION_TWO")
+		appClient := GetSampleAppClient(t, client)
+		originalSharedSecret = readRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED")
+		originalVersionSecret = readRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_VERSION_TWO")
 	})
 	defer fixture.client.Test.ResetTestState()
 
@@ -209,33 +229,35 @@ func TestRestoreAppMetaData(t *testing.T) {
 
 	restoredApp := GetInstalledSample(t, fixture.client)
 	assertAppState(t, fixture.originalApp, restoredApp)
+	assert.Equal(t, []string{"editor"}, restoredApp.EnabledProfiles)
 
-	appClient := GetAppClient(t, fixture.client)
-	assert.Equal(t, originalSharedSecret, ReadRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED"))
-	assert.Equal(t, originalVersionSecret, ReadRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_VERSION_TWO"))
+	appClient := GetSampleAppClient(t, fixture.client)
+	assert.Equal(t, originalSharedSecret, readRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED"))
+	assert.Equal(t, originalVersionSecret, readRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_VERSION_TWO"))
+	assert.Nil(t, AssertSampleAppDefaultContent(fixture.client, false))
 }
 
 func TestRestoreAppSecretsOverwriteInstalledAppSecrets(t *testing.T) {
 	var backupSharedSecret string
 	var backupVersionSecret string
 	fixture := createSampleAppWithBackupAndDeleteIt(t, func(client *api_client.QuollixClient, app *api.AdminAppDto) {
-		appClient := GetAppClient(t, client)
-		backupSharedSecret = ReadRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED")
-		backupVersionSecret = ReadRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_VERSION_TWO")
+		appClient := GetSampleAppClient(t, client)
+		backupSharedSecret = readRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED")
+		backupVersionSecret = readRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_VERSION_TWO")
 	})
 	defer fixture.client.Test.ResetTestState()
 
 	_, err := InstallAndStartSample(t, fixture.client, "2.0")
 	assert.Nil(t, err)
-	installedAppClient := GetAppClient(t, fixture.client)
-	assert.True(t, backupSharedSecret != ReadRequiredSampleAppEnvValue(t, installedAppClient, "SECRET_SAMPLE_SHARED"))
-	assert.True(t, backupVersionSecret != ReadRequiredSampleAppEnvValue(t, installedAppClient, "SECRET_SAMPLE_VERSION_TWO"))
+	installedAppClient := GetSampleAppClient(t, fixture.client)
+	assert.True(t, backupSharedSecret != readRequiredSampleAppEnvValue(t, installedAppClient, "SECRET_SAMPLE_SHARED"))
+	assert.True(t, backupVersionSecret != readRequiredSampleAppEnvValue(t, installedAppClient, "SECRET_SAMPLE_VERSION_TWO"))
 
 	assert.Nil(t, fixture.client.Backups.Restore(fixture.backup.BackupId))
 
-	restoredAppClient := GetAppClient(t, fixture.client)
-	assert.Equal(t, backupSharedSecret, ReadRequiredSampleAppEnvValue(t, restoredAppClient, "SECRET_SAMPLE_SHARED"))
-	assert.Equal(t, backupVersionSecret, ReadRequiredSampleAppEnvValue(t, restoredAppClient, "SECRET_SAMPLE_VERSION_TWO"))
+	restoredAppClient := GetSampleAppClient(t, fixture.client)
+	assert.Equal(t, backupSharedSecret, readRequiredSampleAppEnvValue(t, restoredAppClient, "SECRET_SAMPLE_SHARED"))
+	assert.Equal(t, backupVersionSecret, readRequiredSampleAppEnvValue(t, restoredAppClient, "SECRET_SAMPLE_VERSION_TWO"))
 }
 
 func configureBackupRepo(t *testing.T, client *api_client.QuollixClient) {

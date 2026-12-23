@@ -1,37 +1,48 @@
-# Quollix Brand Policy
+# Quollix brand policy
 
-Normal contributions, private modifications, and forks made to submit changes upstream do not require permission or rebranding. You may keep the included assets in that context, provided you do not present your work as an official release or an independent product.
+This policy explains how you may use Quollix brand assets.
 
-This policy helps people distinguish Quollix from independently released products and services, and explains how its brand assets may be used.
+## Using Quollix
 
-## Scope and Ownership
+You may copy and display the included branding when deploying, running or distributing an unmodified official release, including builds from its source.
+Keeping the branding does not make your build, distribution or deployment official.
 
-Christoph Baier ("the owner") owns the Quollix trademarks. This policy covers Quollix names, logos, brand artwork, and photographs or portraits of the owner in the project and website, including repositories and distributions that reference this policy. Newly added assets in these categories are also covered. Individual file notices are not required.
+Contributions, private changes and forks for upstream contributions need no permission or rebranding unless presented as official releases or independent products.
 
-Using these assets does not give you ownership of them. Copyright in photographs and portraits belongs to the respective rights holders. Rights in the owner's likeness are separate from copyright. This policy grants only rights the owner is entitled to grant.
+You may offer hosting, support, consulting and managed services commercially or otherwise under your own branding.
+The unmodified software may keep its Quollix branding.
 
-## Code and Assets
+Use your own primary branding for forks or modified versions released as independent products.
+Keep all required copyright and license notices.
+Make clear who provides your product or service.
 
-Quollix source code remains available under the MIT License, including for commercial use. Covered assets are excluded from the general code or website content license unless expressly licensed otherwise. Third-party licenses and previously granted rights remain unaffected.
+## Using the Quollix brand
 
-## Permitted Use
+You may use the Quollix name and logo to refer truthfully to Quollix, including in reviews, documentation and advertising for content about Quollix.
+Accurate descriptions like “powered by Quollix” are allowed but grant no additional logo rights.
 
-You may use the Quollix name and logo to truthfully identify or refer to Quollix, such as in discussions, reviews, documentation, news coverage, or advertising for content about Quollix. Do not imply an official connection, endorsement, sponsorship, or certification that you do not have.
+Do not adopt Quollix marks or confusingly similar marks as your own company, product, service or domain name or logo.
+Do not falsely imply affiliation, endorsement, sponsorship or certification by Quollix or its owner.
 
-You may copy and display included Quollix branding when running or distributing an unmodified official release, including builds from its source. Normal configuration is allowed. Your build, distribution, or deployment does not become official by retaining the branding.
+## Ownership and licensing
 
-Photographs and portraits of the owner may remain included and displayed in their original context in these distributions. This does not permit their separate reuse or use to promote another product or service.
+Christoph Baier owns the Quollix trademarks.
+This policy covers current and future Quollix names, logos, brand artwork and portraits or photographs of Christoph Baier in the project, website and any repositories or distributions that reference this policy.
+No individual brand notices are required.
 
-## Forks and Services
+Quollix source code is available under the MIT License, including for commercial use.
+Unless expressly licensed otherwise, these assets are excluded from the general code and website content licenses.
 
-If you release a modified version or fork as an independent product, use your own primary branding. Preserve required copyright and license notices when rebranding.
+Unmodified official releases and builds from their source may retain and display photographs and portraits of Christoph Baier in their original context.
+This permission excludes separate reuse and promotion of other products or services.
+Copyright belongs to the respective rights holders and is separate from Christoph Baier’s rights in his likeness.
 
-You may offer hosting, support, consulting, or managed services for Quollix, including commercially, under your own branding. Unmodified software may retain its included branding, but that branding must not serve as the provider's own identity.
+This policy grants only rights Christoph Baier can grant.
+It transfers no ownership and preserves third-party and previously granted rights.
 
-Do not adopt Quollix marks or confusingly similar marks as your own company, product, service, domain name, or logo. Accurate descriptive statements such as "based on Quollix," "hosting for Quollix," and "powered by Quollix" are allowed. They do not authorize logo use beyond the permissions above. Make clear who provides your product or service and do not imply endorsement by Quollix or the owner.
+## Other uses
 
-## Other Uses and Contact
+Nothing here limits uses permitted by law.
+Other uses beyond these permissions require the relevant rights holder’s prior written permission.
 
-Uses outside these permissions require prior written permission from the relevant rights holder. Nothing in this policy limits uses permitted by applicable law.
-
-For permission requests or questions, contact the owner at quollix-feedback@mailbox.org.
+For questions or permission requests, contact `contact@quollix.org`.

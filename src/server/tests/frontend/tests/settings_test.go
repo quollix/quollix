@@ -36,8 +36,8 @@ func TestSettingsCertificateDnsChallenge(t *testing.T) {
 
 	frame.Pages.GoToSettingsPage().
 		StartDnsChallenge().
-		AssertCertificateOperationText("finished sample wildcard certificate generation successfully").
-		AssertDnsChallengeResult("_acme-challenge.localhost", certificates.SampleWildcardKeyAuth)
+		AssertCertificateOperationText("finished sample base and wildcard certificate generation successfully").
+		AssertDnsChallengeResult("_acme-challenge.localhost", certificates.SampleBaseKeyAuth+"\n"+certificates.SampleWildcardKeyAuth)
 }
 
 func TestSettingsCertificateReset(t *testing.T) {

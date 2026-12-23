@@ -6,17 +6,18 @@ import (
 )
 
 var (
-	SampleAppDockerNetwork = fmt.Sprintf("%s_%s", SampleMaintainer, SampleApp)
-	SampleAppDockerVolume  = fmt.Sprintf("%s_%s_data", SampleMaintainer, SampleApp)
-	SampleAppContainerName = fmt.Sprintf("%s_%s_%s", SampleMaintainer, SampleApp, SampleApp)
+	SampleAppDockerNetwork       = fmt.Sprintf("%s_%s", SampleMaintainer, SampleApp)
+	SampleAppDockerVolume        = fmt.Sprintf("%s_%s_data", SampleMaintainer, SampleApp)
+	SampleAppContainerName       = BuildContainerName(SampleMaintainer, SampleApp, SampleApp)
+	SampleAppEditorContainerName = BuildContainerName(SampleMaintainer, SampleApp, "editor")
 
 	SamplePostgresAppDockerNetwork = fmt.Sprintf("%s_%s", SampleMaintainer, SamplePostgresApp)
 	SamplePostgresAppDockerVolume  = fmt.Sprintf("%s_%s_data", SampleMaintainer, SamplePostgresApp)
-	SamplePostgresAppContainerName = fmt.Sprintf("%s_%s_%s", SampleMaintainer, SamplePostgresApp, SamplePostgresApp)
+	SamplePostgresAppContainerName = BuildContainerName(SampleMaintainer, SamplePostgresApp, SamplePostgresApp)
 
 	SampleRabbitMQAppDockerNetwork = fmt.Sprintf("%s_%s", SampleMaintainer, SampleRabbitMQApp)
 	SampleRabbitMQAppDockerVolume  = fmt.Sprintf("%s_%s_data", SampleMaintainer, SampleRabbitMQApp)
-	SampleRabbitMQAppContainerName = fmt.Sprintf("%s_%s_%s", SampleMaintainer, SampleRabbitMQApp, SampleRabbitMQApp)
+	SampleRabbitMQAppContainerName = BuildContainerName(SampleMaintainer, SampleRabbitMQApp, SampleRabbitMQApp)
 
 	SampleAppCreationTimestamp         = time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
 	SampleAppVersion0CreationTimestamp = SampleAppCreationTimestamp.Add(-24 * time.Hour)
@@ -61,6 +62,7 @@ var (
 		Version:           "1.0",
 		Port:              "3000",
 		VersionSecretName: "SECRET_SAMPLE_VERSION_ONE",
+		EditorProfiles:    "editor, legacy",
 		ExtraEnvironment:  sampleAppLegacyPasswordEnvironment("password"),
 		VolumeMapping:     sampleAppVolumeMapping,
 		VolumeDeclaration: sampleAppVolumeDeclaration,
@@ -69,6 +71,7 @@ var (
 		Version:           "2.0",
 		Port:              "3001",
 		VersionSecretName: "SECRET_SAMPLE_VERSION_TWO",
+		EditorProfiles:    "editor, office",
 		ExtraEnvironment:  sampleAppLegacyPasswordEnvironment("${SECRET_SAMPLE_MIGRATED_PASSWORD}"),
 		VolumeMapping:     sampleAppVolumeMapping,
 		VolumeDeclaration: sampleAppVolumeDeclaration,
@@ -84,6 +87,7 @@ type sampleAppComposeOptions struct {
 	Version           string
 	Port              string
 	VersionSecretName string
+	EditorProfiles    string
 	ExtraEnvironment  string
 	VolumeMapping     string
 	VolumeDeclaration string
@@ -102,6 +106,19 @@ func sampleAppLegacyPasswordEnvironment(value string) string {
 }
 
 func buildSampleAppComposeYAML(options sampleAppComposeOptions) string {
+	editor := ""
+	if options.EditorProfiles != "" {
+		editor = fmt.Sprintf(`  editor:
+    image: sampleapp:local
+    container_name: %s
+    profiles: [%s]
+    environment:
+      SERVER_URL: "https://learning.localhost"
+      PORT: "8081"
+    labels:
+      quollix.port: 8081
+`, SampleAppEditorContainerName, options.EditorProfiles)
+	}
 	return fmt.Sprintf(`services:
   sampleapp:
     image: sampleapp:local
@@ -119,7 +136,7 @@ func buildSampleAppComposeYAML(options sampleAppComposeOptions) string {
       PORT: "%s"
 %s    labels:
       quollix.port: %s
-%s`, options.Version, options.VersionSecretName, options.VersionSecretName, options.ExtraEnvironment, options.Port, options.VolumeMapping, options.Port, options.VolumeDeclaration)
+%s`, options.Version, options.VersionSecretName, options.VersionSecretName, options.ExtraEnvironment, options.Port, options.VolumeMapping, options.Port, editor+options.VolumeDeclaration)
 }
 
 func buildSamplePostgresAppComposeYAML(postgresTag, postgresDataPath string) string {

@@ -1,0 +1,40 @@
+<section>
+    <h3>Add redirect</h3>
+    <form id="redirect-create-form">
+        <label>Source domain
+            <input id="redirect-source-domain" type="text" placeholder="old.example.org" required>
+        </label>
+        <label>Target domain
+            <input id="redirect-target-domain" type="text" placeholder="new.example.org" required>
+        </label>
+        <button id="redirect-add-button" class="button-auto-width" type="submit">Add redirect</button>
+    </form>
+</section>
+
+<section>
+    <h3>Configured redirects</h3>
+    <table id="redirects-table">
+        <thead>
+            <tr><th>Source domain</th><th>Target domain</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+            {{if not $.Page.Redirects}}
+            <tr id="redirects-empty-row"><td colspan="3">No redirects configured.</td></tr>
+            {{else}}
+            {{range $.Page.Redirects}}
+            <tr class="redirect-row" data-source-domain="{{.SourceDomain}}">
+                <td>{{.SourceDomain}}</td>
+                <td>{{.TargetDomain}}</td>
+                <td>
+                    <button type="button" class="lean alert redirect-delete-button"
+                        title="Delete redirect" aria-label="Delete redirect"
+                        data-source-domain="{{.SourceDomain}}">
+                        <i class="mdi mdi-delete-outline" aria-hidden="true"></i>
+                    </button>
+                </td>
+            </tr>
+            {{end}}
+            {{end}}
+        </tbody>
+    </table>
+</section>

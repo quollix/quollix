@@ -18,7 +18,7 @@ type BackupsPage struct {
 func (b *BackupsPage) Reload() {
 	info, err := b.Frame.Page.Info()
 	assert.Nil(b.Frame.T, err)
-	navigateBackupPage(b.Frame, info.URL, "#backups-container table, #backups-empty-message", func() error {
+	navigatePage(b.Frame, backupOperationTimeout, info.URL, "#backups-container > *", func() error {
 		return b.Frame.Page.Navigate(info.URL)
 	})
 }
@@ -50,7 +50,7 @@ func (b *BackupsPage) AssertMaintainerAndApp(maintainer, appName string) *Backup
 func (b *BackupsPage) ClickBack() *BackedUpAppsPage {
 	backButton, err := b.Frame.Page.Element("#backups-page-back-button")
 	assert.Nil(b.Frame.T, err)
-	navigateBackupPage(b.Frame, b.Frame.BaseUrl+api.Paths.FrontendBackedUpApps, "#backed-up-apps-container table, #backed-up-apps-empty-message, #backups-disabled-message", backButton.Click)
+	navigatePage(b.Frame, backupOperationTimeout, b.Frame.BaseUrl+api.Paths.FrontendBackedUpApps, "#backed-up-apps-container > *", backButton.Click)
 	return b.Frame.Pages.BackedUpAppsPage
 }
 
@@ -211,7 +211,7 @@ func (b *BackupsPage) waitForFirstBackupRow() *browsertest.Element {
 
 func (b *BackupsPage) waitUntilBackupsLoaded() {
 	err := u.EventuallyWithTimeout(backupOperationTimeout, 50*time.Millisecond, func() error {
-		loaded, _, err := b.Frame.Page.Has("#backups-container table, #backups-empty-message")
+		loaded, _, err := b.Frame.Page.Has("#backups-container > *")
 		if err != nil {
 			return err
 		}

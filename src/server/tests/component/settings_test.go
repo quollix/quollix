@@ -21,12 +21,12 @@ func TestAssertSampleAppContentUsingHttps(t *testing.T) {
 	_, err := InstallAndStartSample(t, client, "2.0")
 	assert.Nil(t, err)
 
-	appClient := GetAppClient(t, client)
-	assert.Nil(t, AssertSampleAppContent(appClient, "this is version 2.0"))
+	appClient := GetSampleAppClient(t, client)
+	assert.Nil(t, assertSampleAppContent(appClient, "this is version 2.0"))
 
 	client.Parent.RootUrl = "https://localhost"
-	appClient = GetAppClient(t, client)
-	assert.Nil(t, AssertSampleAppContent(appClient, "this is version 2.0"))
+	appClient = GetSampleAppClient(t, client)
+	assert.Nil(t, assertSampleAppContent(appClient, "this is version 2.0"))
 }
 
 func TestBaseDomainSettings(t *testing.T) {

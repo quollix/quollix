@@ -3,6 +3,8 @@ package metrics
 import (
 	"sync"
 
+	"server/tools"
+
 	u "github.com/quollix/common/utils"
 )
 
@@ -11,15 +13,19 @@ type ConcurrentMetricsCollector interface {
 }
 
 type ConcurrentMetricsCollectorImpl struct {
-	ContainerMetricsService ContainerMetricsService
+	ContainerInventoryService tools.ContainerInventoryService
+	ContainerMetricsService   ContainerMetricsService
 }
 
-func NewConcurrentMetricsCollector(service ContainerMetricsService) *ConcurrentMetricsCollectorImpl {
-	return &ConcurrentMetricsCollectorImpl{ContainerMetricsService: service}
+func NewConcurrentMetricsCollector(inventory tools.ContainerInventoryService, metricsService ContainerMetricsService) *ConcurrentMetricsCollectorImpl {
+	return &ConcurrentMetricsCollectorImpl{
+		ContainerInventoryService: inventory,
+		ContainerMetricsService:   metricsService,
+	}
 }
 
 func (c *ConcurrentMetricsCollectorImpl) Collect() ([]ContainerMetricsSample, error) {
-	containers, err := c.ContainerMetricsService.ListContainers()
+	containers, err := c.ContainerInventoryService.ListRunningContainers()
 	if err != nil {
 		return nil, err
 	}

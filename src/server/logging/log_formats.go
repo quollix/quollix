@@ -7,6 +7,8 @@ var serviceLogFormats = map[string]string{
 	"jvb":             "jitsi_component",
 	"victorialogs":    "victoria",
 	"victoriametrics": "victoria",
+	"web":             "nginx_container",
+	"eurooffice":      "timestamp_level",
 	"wikijs":          "json",
 	"wordpress":       "apache_container",
 	"sampleapp":       "json",

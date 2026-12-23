@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"net/http"
+	"server/tools"
 
 	"github.com/gorilla/websocket"
 	u "github.com/quollix/common/utils"
@@ -29,7 +30,7 @@ func (t *TerminalHandlerImpl) ServeTerminalWebsocket(responseWriter http.Respons
 		return
 	}
 
-	containerName := maintainer + "_" + appName + "_" + serviceName
+	containerName := tools.BuildContainerName(maintainer, appName, serviceName)
 
 	readClientMessage := func() (messageType int, messageBytes []byte, readError error) {
 		return websocketConnection.ReadMessage()

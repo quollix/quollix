@@ -35,5 +35,6 @@ func (a *BackupCreationAssemblerImpl) BuildBackupCreation(app *apps_basic.RepoAp
 	}
 
 	meta := NewMetaData(app.ClientId, app.ClientSecret, app.AppSecret, app.AccessPolicy, app.Port, app.VersionCreationTimestamp, app.AutomaticUpdatesEnabled, app.AutomaticBackupsEnabled, app.Secrets)
+	meta.EnabledProfiles = app.EnabledProfiles
 	return backupCreation, resticTags, meta
 }

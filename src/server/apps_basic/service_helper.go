@@ -27,7 +27,8 @@ type AppServiceHelperImpl struct {
 
 type ComposeFile struct {
 	Services map[string]struct {
-		Labels map[string]any `yaml:"labels"`
+		Profiles []string       `yaml:"profiles"`
+		Labels   map[string]any `yaml:"labels"`
 	} `yaml:"services"`
 }
 
@@ -47,7 +48,13 @@ func (a *AppServiceHelperImpl) IsAppVisibleToUser(userId int, role tools.UserAcc
 func (a *AppServiceHelperImpl) ConvertToAdminAppDtos(apps []RepoApp) []api.AdminAppDto {
 	var appDtos []api.AdminAppDto
 	for _, app := range apps {
+		availableProfiles, err := ExtractAvailableProfiles(app.VersionContent)
+		if err != nil {
+			u.Logger.Error(err, tools.AppField, app.AppName)
+		}
 		appDto := api.AdminAppDto{
+			AvailableProfiles:        availableProfiles,
+			EnabledProfiles:          app.EnabledProfiles,
 			AppId:                    strconv.Itoa(app.AppId),
 			Maintainer:               app.Maintainer,
 			AppName:                  app.AppName,

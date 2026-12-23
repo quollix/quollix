@@ -150,8 +150,8 @@ func TestQuollixClient_FullAccessViaGroupFlow(t *testing.T) {
 	assert.Nil(t, client.Groups.GrantAppAccess(group.Id, tools.SampleApp))
 
 	assert.True(t, hasVisibleSampleAppForNonAdmin(ListInstalledAppsForNonAdmin(t, userClient)))
-	userAppClient := GetAppClient(t, userClient)
-	err = AssertSampleAppContent(userAppClient, "this is version 2.0")
+	userAppClient := GetSampleAppClient(t, userClient)
+	err = assertSampleAppContent(userAppClient, "this is version 2.0")
 	assert.Nil(t, err)
 }
 

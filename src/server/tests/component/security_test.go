@@ -95,11 +95,11 @@ func TestSecretIsDeletedAfterExchangeAgainstCookie(t *testing.T) {
 	assert.Nil(t, err)
 	secret, err := cloud.AppAccess.GetSecret(tools.SampleApp)
 	assert.Nil(t, err)
-	err = AssertSampleAppContentUsingSecret(cloud, secret)
+	err = assertSampleAppContentUsingSecret(cloud, secret)
 	assert.Nil(t, err)
 	assert.NotEqual(t, secret, cloud.Parent.Cookie.Value)
 
-	err = AssertSampleAppContentUsingSecret(cloud, secret)
+	err = assertSampleAppContentUsingSecret(cloud, secret)
 	assert.NotNil(t, err)
 	u.AssertDeepStackErrorFromRequest(t, err, "secret does not exist")
 }
@@ -112,7 +112,7 @@ func TestSecretValidation(t *testing.T) {
 	assert.Nil(t, err)
 
 	randomSecret := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	err = AssertSampleAppContentUsingSecret(cloud, randomSecret)
+	err = assertSampleAppContentUsingSecret(cloud, randomSecret)
 	assert.NotNil(t, err)
 	u.AssertDeepStackErrorFromRequest(t, err, "secret does not exist")
 }
@@ -124,9 +124,7 @@ func TestAppOpenSecretDoesNotGrantAccessToDifferentAccessibleApp(t *testing.T) {
 	assert.Nil(t, adminClient.Apps.SetAccessPolicy(sampleApp.AppId, api.Policies.AuthenticatedAccessPolicy))
 	assert.Nil(t, adminClient.Apps.SetAccessPolicy(sampleApp2.AppId, api.Policies.AuthenticatedAccessPolicy))
 
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, SampleUserPassword, SampleUserEmail)
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
+	userClient := inviteAndSignInSampleUser(t, adminClient)
 
 	secret := getAppOpenSecret(t, userClient, tools.SampleApp)
 
@@ -140,9 +138,7 @@ func TestAppOpenSecretDoesNotGrantAccessToDifferentRestrictedApp(t *testing.T) {
 	assert.Nil(t, adminClient.Apps.SetAccessPolicy(sampleApp.AppId, api.Policies.AuthenticatedAccessPolicy))
 	assert.Nil(t, adminClient.Apps.SetAccessPolicy(sampleApp2.AppId, api.Policies.AdminOnlyAccessPolicy))
 
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, SampleUserPassword, SampleUserEmail)
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
+	userClient := inviteAndSignInSampleUser(t, adminClient)
 
 	secret := getAppOpenSecret(t, userClient, tools.SampleApp)
 
@@ -155,9 +151,7 @@ func TestUserCannotGetAppOpenSecretForRestrictedApp(t *testing.T) {
 	_, sampleApp2 := prepareTwoRunningSampleApps(t, adminClient)
 	assert.Nil(t, adminClient.Apps.SetAccessPolicy(sampleApp2.AppId, api.Policies.AdminOnlyAccessPolicy))
 
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, SampleUserPassword, SampleUserEmail)
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
+	userClient := inviteAndSignInSampleUser(t, adminClient)
 
 	_, err := userClient.AppAccess.GetSecret(sampleApp2Name)
 	assert.NotNil(t, err)
@@ -171,9 +165,7 @@ func TestUserCannotGetFrontendAppOpenSecretForRestrictedApp(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Nil(t, adminClient.Apps.SetAccessPolicy(sampleApp.AppId, api.Policies.AdminOnlyAccessPolicy))
 
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, SampleUserPassword, SampleUserEmail)
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
+	userClient := inviteAndSignInSampleUser(t, adminClient)
 
 	response := getAppOpenResponse(t, userClient, tools.SampleApp)
 
@@ -188,12 +180,10 @@ func TestAppPolicyChangeRevokesExistingUserAppSessionCookie(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Nil(t, adminClient.Apps.SetAccessPolicy(sampleApp.AppId, api.Policies.AuthenticatedAccessPolicy))
 
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, SampleUserPassword, SampleUserEmail)
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
-	appClient := GetAppClient(t, userClient)
+	userClient := inviteAndSignInSampleUser(t, adminClient)
+	appClient := GetSampleAppClient(t, userClient)
 	appCookie := *appClient.Parent.Cookie
-	assert.Nil(t, AssertSampleAppContentWithCookie(&appCookie))
+	assert.Nil(t, assertSampleAppContentWithCookie(&appCookie))
 
 	assert.Nil(t, adminClient.Apps.SetAccessPolicy(sampleApp.AppId, api.Policies.AdminOnlyAccessPolicy))
 
@@ -313,8 +303,8 @@ func assertSecureCookieFlags(t *testing.T, cookie *http.Cookie) {
 }
 
 const (
-	sampleApp2Name     = "sampleapp2"
-	sampleApp2HttpsUrl = "https://sampleapp2.localhost"
+	sampleApp2Name     = "sampleapptwo"
+	sampleApp2HttpsUrl = "https://" + sampleApp2Name + ".localhost"
 )
 
 func prepareTwoRunningSampleApps(t *testing.T, adminClient *api_client.QuollixClient) (*api.AdminAppDto, *api.AdminAppDto) {
@@ -393,10 +383,10 @@ func TestAppSessionCookieIsSeparatedFromQuollixSessionCookie(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, tools.DefaultAdminName, authenticatedUser.Username)
 
-	appClient := GetAppClient(t, quollixClient)
+	appClient := GetSampleAppClient(t, quollixClient)
 	appCookie := *appClient.Parent.Cookie
 	assert.NotEqual(t, quollixCookie.Value, appCookie.Value)
-	assert.Nil(t, AssertSampleAppContentWithCookie(&appCookie))
+	assert.Nil(t, assertSampleAppContentWithCookie(&appCookie))
 
 	_, err = appClient.Auth.GetCurrentUser()
 	assert.NotNil(t, err)
@@ -408,7 +398,7 @@ func TestLogoutInvalidatesQuollixAndAppSessions(t *testing.T) {
 	defer quollixClient.Test.ResetTestState()
 	prepareAuthenticatedSampleApp(t, quollixClient)
 
-	appClient := GetAppClient(t, quollixClient)
+	appClient := GetSampleAppClient(t, quollixClient)
 	appCookie := *appClient.Parent.Cookie
 
 	assert.Nil(t, quollixClient.Auth.SignOut())
@@ -423,11 +413,8 @@ func TestUserDeletionInvalidatesQuollixAndAppSessions(t *testing.T) {
 	adminClient := GetClientAndLogin(t)
 	defer adminClient.Test.ResetTestState()
 	prepareAuthenticatedSampleApp(t, adminClient)
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, SampleUserPassword, SampleUserEmail)
-
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
-	appClient := GetAppClient(t, userClient)
+	userClient := inviteAndSignInSampleUser(t, adminClient)
+	appClient := GetSampleAppClient(t, userClient)
 	appCookie := *appClient.Parent.Cookie
 	user := GetRequiredUserByUsername(t, adminClient, SampleUsername)
 
@@ -443,11 +430,8 @@ func TestPasswordResetInvalidatesQuollixAndAppSessions(t *testing.T) {
 	adminClient := GetClientAndLogin(t)
 	defer adminClient.Test.ResetTestState()
 	prepareAuthenticatedSampleApp(t, adminClient)
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, SampleUserPassword, SampleUserEmail)
-
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
-	appClient := GetAppClient(t, userClient)
+	userClient := inviteAndSignInSampleUser(t, adminClient)
+	appClient := GetSampleAppClient(t, userClient)
 	appCookie := *appClient.Parent.Cookie
 	user := GetRequiredUserByUsername(t, adminClient, SampleUsername)
 

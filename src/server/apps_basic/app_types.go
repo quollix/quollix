@@ -1,6 +1,9 @@
 package apps_basic
 
-import "time"
+import (
+	"server/tools"
+	"time"
+)
 
 func NewRepoApp(
 	maintainer, appName, versionName, accessPolicy, port, clientId, clientSecret, appSecret string,
@@ -34,16 +37,22 @@ type RepoApp struct {
 	AppId                                      int
 	Maintainer, AppName, VersionName           string
 	AccessPolicy, ClientId, ClientSecret, Port string
-	// AppSecret is deprecated legacy APP_SECRET compatibility. New app definitions should use purpose-specific SECRET_* placeholders.
+	// AppSecret is deprecated and retained for compatibility with APP_SECRET. New app definitions should use purpose-specific SECRET_* placeholders.
 	AppSecret                                        string
 	VersionCreationTimestamp                         time.Time
 	VersionContent                                   []byte
 	ShouldBeRunning                                  bool
 	AutomaticBackupsEnabled, AutomaticUpdatesEnabled bool
+	EnabledProfiles                                  []string
 	Metadata                                         map[string]string
 	Secrets                                          map[string]string
 }
 
 type AppRequestData struct {
+	AppId                                   int
 	Maintainer, AppName, AccessPolicy, Port string
+}
+
+func (app *AppRequestData) OwnsContainer(identity tools.ContainerIdentity) bool {
+	return app.Maintainer == identity.Maintainer && app.AppName == identity.App
 }

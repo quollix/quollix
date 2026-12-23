@@ -19,7 +19,7 @@ const CertificatChallengeNotPossibleForLocalhost = "certificate challenge is not
 
 type WildcardCertificateService interface {
 	StartDns01Session() (*Dns01Session, *api.Dns01ChallengeInfo, error)
-	FinishDns01Session(session *Dns01Session, wildcardKeyAuth string)
+	FinishDns01Session(session *Dns01Session, keyAuthValues []string)
 }
 
 type WildcardCertificateServiceImpl struct {
@@ -42,7 +42,7 @@ func (w *WildcardCertificateServiceImpl) StartDns01Session() (*Dns01Session, *ap
 		return nil, nil, u.Logger.NewError(CertificatChallengeNotPossibleForLocalhost)
 	}
 
-	sessionId := w.OperationMonitor.BeginRun("starting wildcard certificate generation")
+	sessionId := w.OperationMonitor.BeginRun("starting base and wildcard certificate generation")
 
 	if err := w.registerAcmeAccountIfNotExist(sessionId); err != nil {
 		return nil, nil, err
@@ -59,36 +59,30 @@ func (w *WildcardCertificateServiceImpl) StartDns01Session() (*Dns01Session, *ap
 		return nil, nil, err
 	}
 
-	w.OperationMonitor.SetOperation(sessionId, "fetching DNS-01 challenge")
-	wildcardChallenge, wildcardAuthzUrl, err := w.fetchWildcardChallenge(order)
+	w.OperationMonitor.SetOperation(sessionId, "fetching DNS-01 challenges")
+	challenges, keyAuthValues, err := w.fetchDnsChallenges(order)
 	if err != nil {
 		return nil, nil, err
-	}
-
-	wildcardKeyAuth, err := w.AcmeClient.DNS01ChallengeRecord(wildcardChallenge.Token)
-	if err != nil {
-		return nil, nil, u.Logger.NewError(err.Error())
 	}
 
 	session := &Dns01Session{
 		Host:           host,
 		Order:          order,
-		AuthzUrl:       wildcardAuthzUrl,
-		Challenge:      wildcardChallenge,
+		Challenges:     challenges,
 		CertificateKey: certificatePrivateKey,
 		Id:             sessionId,
 	}
 
 	info := &api.Dns01ChallengeInfo{
-		RecordName:      acmeChallengePrefix + host,
-		WildcardKeyAuth: wildcardKeyAuth,
+		RecordName:    acmeChallengePrefix + host,
+		KeyAuthValues: keyAuthValues,
 	}
 
 	return session, info, nil
 }
 
-func (w *WildcardCertificateServiceImpl) FinishDns01Session(session *Dns01Session, wildcardKeyAuth string) {
-	err := w.finishDns01Session(session, wildcardKeyAuth)
+func (w *WildcardCertificateServiceImpl) FinishDns01Session(session *Dns01Session, keyAuthValues []string) {
+	err := w.finishDns01Session(session, keyAuthValues)
 	if err != nil {
 		w.OperationMonitor.EndRun(session.Id, false, "DNS challenge failed: "+err.Error())
 		w.NetworkWaiter.Sleep(5 * time.Minute)
@@ -96,27 +90,29 @@ func (w *WildcardCertificateServiceImpl) FinishDns01Session(session *Dns01Sessio
 		return
 	}
 
-	w.OperationMonitor.EndRun(session.Id, true, "wildcard certificate generation successful")
+	w.OperationMonitor.EndRun(session.Id, true, "base and wildcard certificate generation successful")
 	w.NetworkWaiter.Sleep(5 * time.Minute)
 	w.OperationMonitor.Clear(session.Id)
 }
 
-func (w *WildcardCertificateServiceImpl) finishDns01Session(session *Dns01Session, wildcardKeyAuth string) error {
-	err := w.NetworkWaiter.WaitForDnsTxtRecord(session, wildcardKeyAuth)
+func (w *WildcardCertificateServiceImpl) finishDns01Session(session *Dns01Session, keyAuthValues []string) error {
+	err := w.NetworkWaiter.WaitForDnsTxtRecord(session, keyAuthValues)
 	if err != nil {
 		return err
 	}
 
-	w.OperationMonitor.SetOperation(session.Id, "accepting challenge")
-	_, err = w.AcmeClient.Accept(session.Challenge)
-	if err != nil {
-		return err
+	for _, dnsChallenge := range session.Challenges {
+		w.OperationMonitor.SetOperation(session.Id, "accepting DNS-01 challenge")
+		if _, err = w.AcmeClient.Accept(dnsChallenge.Challenge); err != nil {
+			return err
+		}
 	}
 
-	w.OperationMonitor.SetOperation(session.Id, "waiting for authorization")
-	err = w.NetworkWaiter.WaitForAuthorization(session.AuthzUrl)
-	if err != nil {
-		return err
+	for _, dnsChallenge := range session.Challenges {
+		w.OperationMonitor.SetOperation(session.Id, "waiting for authorization")
+		if err = w.NetworkWaiter.WaitForAuthorization(dnsChallenge.AuthorizationURL); err != nil {
+			return err
+		}
 	}
 
 	csr, err := generateAndValidateCsr(session.Host, session.CertificateKey)
@@ -152,42 +148,63 @@ func (w *WildcardCertificateServiceImpl) registerAcmeAccountIfNotExist(sessionId
 
 func (w *WildcardCertificateServiceImpl) createOrder(host string) (*acme.Order, error) {
 	order, err := w.AcmeClient.AuthorizeOrder([]acme.AuthzID{
+		{Type: "dns", Value: host},
 		{Type: "dns", Value: "*." + host},
 	})
 	if err != nil {
 		return nil, u.Logger.NewError(err.Error())
 	}
-	if len(order.AuthzURLs) < 1 {
-		return nil, u.Logger.NewError("expected at least 1 authorizations for base and wildcard domains")
+	if len(order.AuthzURLs) < 2 {
+		return nil, u.Logger.NewError("expected authorizations for both base and wildcard domains")
 	}
 	return order, nil
 }
 
-func (w *WildcardCertificateServiceImpl) fetchWildcardChallenge(order *acme.Order) (*acme.Challenge, string, error) {
-	wildcardAuthzUrl := order.AuthzURLs[0]
-	wildcardAuthorization, err := w.AcmeClient.GetAuthorization(wildcardAuthzUrl)
-	if err != nil {
-		return nil, "", u.Logger.NewError(err.Error())
-	}
+func (w *WildcardCertificateServiceImpl) fetchDnsChallenges(order *acme.Order) ([]Dns01Challenge, []string, error) {
+	var challenges []Dns01Challenge
+	var keyAuthValues []string
 
-	var wildcardChallenge *acme.Challenge
-	for _, challenge := range wildcardAuthorization.Challenges {
-		if challenge.Type == "dns-01" {
-			wildcardChallenge = challenge
-			break
+	for _, authorizationURL := range order.AuthzURLs {
+		authorization, err := w.AcmeClient.GetAuthorization(authorizationURL)
+		if err != nil {
+			return nil, nil, u.Logger.NewError(err.Error())
 		}
-	}
-	if wildcardChallenge == nil {
-		return nil, "", u.Logger.NewError("DNS-01 challenges not found for base or wildcard domains")
+		if authorization.Status == acme.StatusValid {
+			continue
+		}
+		if authorization.Status != acme.StatusPending {
+			return nil, nil, u.Logger.NewError("ACME authorization is not pending or valid")
+		}
+
+		var dnsChallenge *acme.Challenge
+		for _, challenge := range authorization.Challenges {
+			if challenge.Type == "dns-01" {
+				dnsChallenge = challenge
+				break
+			}
+		}
+		if dnsChallenge == nil {
+			return nil, nil, u.Logger.NewError("DNS-01 challenge not found for base or wildcard domain")
+		}
+
+		keyAuthValue, err := w.AcmeClient.DNS01ChallengeRecord(dnsChallenge.Token)
+		if err != nil {
+			return nil, nil, u.Logger.NewError(err.Error())
+		}
+
+		challenges = append(challenges, Dns01Challenge{
+			AuthorizationURL: authorizationURL,
+			Challenge:        dnsChallenge,
+		})
+		keyAuthValues = append(keyAuthValues, keyAuthValue)
 	}
 
-	return wildcardChallenge, wildcardAuthzUrl, nil
+	return challenges, keyAuthValues, nil
 }
 
 func generateAndValidateCsr(host string, certificateKey *rsa.PrivateKey) ([]byte, error) {
-	wildcardDomain := "*." + host
 	csr := &x509.CertificateRequest{
-		DNSNames: []string{wildcardDomain},
+		DNSNames: []string{host, "*." + host},
 	}
 	csrBytes, err := x509.CreateCertificateRequest(rand.Reader, csr, certificateKey)
 	if err != nil {

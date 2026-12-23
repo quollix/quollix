@@ -32,7 +32,8 @@
     <button type="button" id="settings-dns01-start-button" onclick="startDnsChallenge()">Start challenge</button>
 
     <div id="dns01ChallengeResult" style="display:none;">
-        <p>Please create the following DNS TXT record to prove ownership of the domain:</p>
+        <p>Create one DNS TXT record with the name below and add both values to it to prove ownership of the base and
+            wildcard domains:</p>
         <div class="certificate-result-container">
             <div class="certificate-result-div">
                 <textarea id="dns01ChallengeRecordName" class="certificate-textarea" rows="1"></textarea>
@@ -42,7 +43,7 @@
             </div>
 
             <div class="certificate-result-div">
-                <textarea id="dns01ChallengeRecordValue" class="certificate-textarea" rows="1"></textarea>
+                <textarea id="dns01ChallengeRecordValue" class="certificate-textarea" rows="2"></textarea>
                 <button type="button" id="copyDns01ValueButton" onclick="copyDns01ValueToClipboard()">
                     <i class="mdi mdi-clipboard-outline"></i>
                 </button>
@@ -229,7 +230,7 @@
         </button>
     </div>
 
-    <h4>Retention Policy</h4>
+    <h4>Retention policy</h4>
     <p><strong>Keep backups:</strong></p>
     <div class="label-bar">
         <label class="retention-label">

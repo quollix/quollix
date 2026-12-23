@@ -2,6 +2,7 @@ package frontend_pages
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/quollix/common/assert"
@@ -149,9 +150,8 @@ func (l *StorePage) OpenVersionsFromResult(maintainer, appName string) *Versions
 	row := l.findSearchResultRow(maintainer, appName)
 	versionButton, err := row.Element("button.store-version-button")
 	assert.Nil(l.Frame.T, err)
-	l.Frame.Browser.DoAndWaitDOMContentLoaded(func() {
-		versionButton.MustClick()
-	})
+	destination := l.Frame.BaseUrl + api.Paths.FrontendVersions + "?maintainer=" + url.QueryEscape(maintainer) + "&app=" + url.QueryEscape(appName)
+	navigatePage(l.Frame, browserTimeout, destination, "#versions-maintainer", versionButton.Click)
 	return l.Frame.Pages.VersionsPage
 }
 

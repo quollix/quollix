@@ -67,6 +67,14 @@ packages:
           structname: VictoriaLogsClientMock
   server/tools:
     interfaces:
+      DockerContainerListAPI:
+        config:
+          filename: docker_container_list_api_mock.go
+          structname: DockerContainerListAPIMock
+      ContainerInventoryService:
+        config:
+          filename: container_inventory_service_mock.go
+          structname: ContainerInventoryServiceMock
       CommandRunner:
         config:
           filename: command_runner_mock.go
@@ -173,6 +181,14 @@ packages:
         config:
           filename: app_repository_mock.go
           structname: AppRepositoryMock
+      AppRequestDataCache:
+        config:
+          filename: app_request_data_cache_mock.go
+          structname: AppRequestDataCacheMock
+      AppRegistry:
+        config:
+          filename: app_registry_mock.go
+          structname: AppRegistryMock
       AppRequestParser:
         config:
           filename: app_request_parser_mock.go

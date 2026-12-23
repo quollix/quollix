@@ -10,14 +10,12 @@ import (
 	u "github.com/quollix/common/utils"
 )
 
-func TestAppRequestParser_GetHostFromRequestHost(t *testing.T) {
-	parser := &AppRequestParserImpl{}
-
-	assert.Equal(t, "example.com:8080", parser.GetHostFromRequestHost("example.com:8080"))
-	assert.Equal(t, "localhost", parser.GetHostFromRequestHost("localhost:80"))
-	assert.Equal(t, "localhost", parser.GetHostFromRequestHost("localhost:443"))
-	assert.Equal(t, "example.com", parser.GetHostFromRequestHost("example.com"))
-	assert.Equal(t, "", parser.GetHostFromRequestHost(""))
+func TestNormalizeRequestHost(t *testing.T) {
+	assert.Equal(t, "example.com", NormalizeRequestHost("Example.COM.:8080"))
+	assert.Equal(t, "localhost", NormalizeRequestHost("localhost:80"))
+	assert.Equal(t, "localhost", NormalizeRequestHost("localhost:443"))
+	assert.Equal(t, "example.com", NormalizeRequestHost("example.com"))
+	assert.Equal(t, "", NormalizeRequestHost(""))
 }
 
 func TestAppRequestParser_GetQuerySecret(t *testing.T) {

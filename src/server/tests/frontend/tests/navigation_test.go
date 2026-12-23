@@ -17,10 +17,12 @@ const (
 	sidebarGroupIdentity     = "sidebar-group-identity"
 	sidebarGroupFederation   = "sidebar-group-federation"
 	sidebarGroupSystem       = "sidebar-group-system"
+	sidebarGroupNetworking   = "sidebar-group-networking"
 	sidebarLinkInstalledApps = "sidebar-link-installed-apps"
 	sidebarLinkStore         = "sidebar-link-store"
 	sidebarLinkMaintenance   = "sidebar-link-maintenance"
 	sidebarLinkAppSso        = "sidebar-link-app-sso"
+	sidebarLinkAppExtensions = "sidebar-link-app-extensions"
 	sidebarLinkAppSecrets    = "sidebar-link-app-secrets"
 	sidebarLinkProviders     = "sidebar-link-providers"
 	sidebarLinkClients       = "sidebar-link-clients"
@@ -31,6 +33,8 @@ const (
 	sidebarLinkEmail         = "sidebar-link-email"
 	sidebarLinkFeedback      = "sidebar-link-feedback"
 	sidebarLinkSettings      = "sidebar-link-settings"
+	sidebarLinkRedirects     = "sidebar-link-redirects"
+	sidebarLinkAppDomains    = "sidebar-link-app-domains"
 	sidebarUserLink          = "sidebar-user-link"
 )
 
@@ -50,6 +54,9 @@ func TestSidebarNavigationAsAdmin(t *testing.T) {
 	frame.Browser.ClickSidebarLink(sidebarGroupApps, sidebarLinkAppSso)
 	frame.Assert.PagePath(api.Paths.FrontendAppSso)
 
+	frame.Browser.ClickSidebarLink(sidebarGroupApps, sidebarLinkAppExtensions)
+	frame.Assert.PagePath(api.Paths.FrontendAppsWithExtensions)
+
 	frame.Browser.ClickSidebarLink(sidebarGroupApps, sidebarLinkAppSecrets)
 	frame.Assert.PagePath(api.Paths.FrontendAppsWithSecrets)
 
@@ -61,6 +68,12 @@ func TestSidebarNavigationAsAdmin(t *testing.T) {
 
 	frame.Browser.ClickSidebarLink(sidebarGroupFederation, sidebarLinkClients)
 	frame.Assert.PagePath(api.Paths.FrontendClients)
+
+	frame.Browser.ClickSidebarLink(sidebarGroupNetworking, sidebarLinkRedirects)
+	frame.Assert.PagePath(api.Paths.FrontendRedirects)
+
+	frame.Browser.ClickSidebarLink(sidebarGroupNetworking, sidebarLinkAppDomains)
+	frame.Assert.PagePath(api.Paths.FrontendAppDomains)
 
 	frame.Browser.ClickSidebarLink(sidebarGroupApps, sidebarLinkBackups)
 	frame.Assert.PagePath(api.Paths.FrontendBackedUpApps)

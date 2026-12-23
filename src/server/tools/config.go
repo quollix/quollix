@@ -15,6 +15,11 @@ const (
 	BrandAppAuthCookieName     = u.BrandName + "-auth"
 	BrandAppQuerySecretName    = u.BrandName + "-secret"
 
+	AppOpenQueryApp          = "app"
+	AppOpenQueryMappedDomain = "mapped_domain"
+	AppOpenQueryPath         = "path"
+	SignInQueryNext          = "next"
+
 	DefaultAdminName     = "administrator"
 	DefaultAdminPassword = "password"
 	DefaultAdminEmail    = DefaultAdminName + "@example.invalid"

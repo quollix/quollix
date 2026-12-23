@@ -5,10 +5,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"testing"
 	"time"
 
-	"github.com/quollix/common/assert"
 	"github.com/quollix/common/quollix/api_client"
 
 	u "github.com/quollix/common/utils"
@@ -16,7 +14,8 @@ import (
 
 const (
 	sampleEndpoint       = "/"
-	sampleAppHttpsUrl    = "https://sampleapp.localhost"
+	sampleAppDomain      = "sampleapp.localhost"
+	sampleAppHttpsUrl    = "https://" + sampleAppDomain
 	sampleBodyV20        = "this is version 2.0"
 	contentRetryTimeout  = 3 * time.Second
 	contentRetryInterval = 50 * time.Millisecond
@@ -46,25 +45,6 @@ func AssertSampleAppDefaultContent(client *api_client.QuollixClient, anonymousCa
 	return assertSampleAppEndpoint(sampleBodyV20, client.Parent.Cookie)
 }
 
-func AssertSampleAppContent(client *api_client.QuollixClient, expected string) error {
-	return assertSampleAppEndpoint(expected, client.Parent.Cookie)
-}
-
-func AssertSampleAppContentWithCookie(cookie *http.Cookie) error {
-	return assertSampleAppEndpoint(sampleBodyV20, cookie)
-}
-
-func AssertSampleAppContentUsingSecret(client *api_client.QuollixClient, secret string) error {
-	if err := ExchangeAppAccessSecretForCookie(client, secret); err != nil {
-		return err
-	}
-	return AssertSampleAppContent(client, sampleBodyV20)
-}
-
-func ExchangeAppAccessSecretForCookie(client *api_client.QuollixClient, secret string) error {
-	return ExchangeAppAccessSecretForCookieWithUrl(client, secret, sampleAppHttpsUrl+sampleEndpoint)
-}
-
 func ExchangeAppAccessSecretForCookieWithUrl(client *api_client.QuollixClient, secret string, appUrl string) error {
 	return u.EventuallyWithTimeout(contentRetryTimeout, contentRetryInterval, func() error {
 		cookie, err := client.AppAccess.ExchangeSecretForAppAccessCookie(secret, appUrl)
@@ -74,17 +54,6 @@ func ExchangeAppAccessSecretForCookieWithUrl(client *api_client.QuollixClient, s
 		client.Parent.Cookie = cookie
 		return nil
 	})
-}
-
-func ReadSampleAppEnvValue(client *api_client.QuollixClient, name string) (string, error) {
-	return readSampleAppUrl(client, sampleAppHttpsUrl+"/env/"+name)
-}
-
-func ReadRequiredSampleAppEnvValue(t *testing.T, client *api_client.QuollixClient, name string) string {
-	value, err := ReadSampleAppEnvValue(client, name)
-	assert.Nil(t, err)
-	assert.Equal(t, 64, len(value))
-	return value
 }
 
 func ReadSampleAppHeaderValue(client *api_client.QuollixClient, baseUrl string, name string) (string, error) {
@@ -121,27 +90,6 @@ func requestSampleAppWithClientUrl(client *api_client.QuollixClient, appUrl stri
 		return 0, "", err
 	}
 	return resp.StatusCode, strings.TrimSuffix(string(body), "\n"), nil
-}
-
-func StoreStringInSampleApp(client *api_client.QuollixClient, stringToStore string) error {
-	resp, err := client.AppAccess.DoAppRequest(client.Parent.Cookie, http.MethodPost, "http://sampleapp.localhost/save-string", strings.NewReader(stringToStore))
-	if resp != nil {
-		defer u.Close(resp.Body)
-	}
-	return err
-}
-
-func ReadStringFromSampleApp(client *api_client.QuollixClient) (string, error) {
-	resp, err := client.AppAccess.DoAppRequest(client.Parent.Cookie, http.MethodPost, "http://sampleapp.localhost/read-string", nil)
-	if err != nil {
-		return "", err
-	}
-	defer u.Close(resp.Body)
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-	return string(body), nil
 }
 
 func assertSampleAppEndpoint(expected string, cookie *http.Cookie) error {

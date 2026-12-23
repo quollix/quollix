@@ -144,6 +144,8 @@ func TestInstallingNewerAppVersionFromStoreUpdatesAppAndCreatesBackup(t *testing
 	sampleApp := GetInstalledSample(t, client)
 	assert.Equal(t, "2.0", sampleApp.VersionName)
 	assert.True(t, sampleApp.IsRunning)
+	appClient := GetSampleAppClient(t, client)
+	assert.Nil(t, AssertSampleAppDefaultContent(appClient, false))
 
 	appBackups, err = client.Backups.ListByApp(tools.SampleMaintainer, tools.SampleApp)
 	assert.Nil(t, err)

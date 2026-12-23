@@ -20,6 +20,7 @@ import (
 	"server/maintenance"
 	"server/maintenance/retention"
 	"server/metrics"
+	"server/networking"
 	"server/observability"
 	"server/oidc_client"
 	"server/oidc_provider"
@@ -61,6 +62,10 @@ type Dependencies struct {
 	OidcService                 oidc_provider.OidcService
 	ConfigRepo                  configs.ConfigsRepository
 	TimezoneProvider            tools.TimezoneProvider
+	RedirectService             networking.RedirectService
+	AppDomainService            networking.AppDomainService
+	ContainerInventoryService   tools.ContainerInventoryService
+	AppRegistry                 apps_basic.AppRegistry
 	ShutdownHandler             *ingress.ShutdownHandlerImpl
 	AcmeClient                  certificates2.AcmeClient
 	GroupHandler                *groups.GroupHandler
@@ -85,6 +90,8 @@ type Repositories struct {
 	UserAuthMethodRepo   *oidc_client.UserAuthMethodRepositoryImpl
 	OidcRelyingPartyRepo *oidc_provider.OidcRelyingPartyRepositoryImpl
 	MaintainerRepo       *app_store.MaintainerRepositoryImpl
+	RedirectRepo         *networking.RedirectRepositoryImpl
+	AppDomainRepo        *networking.AppDomainRepositoryImpl
 }
 
 var SharedSet = wire.NewSet(
@@ -152,6 +159,10 @@ var SharedSet = wire.NewSet(
 	wire.Struct(new(users.SessionServiceImpl), "*"),
 	wire.Struct(new(apps_basic.AppRequestParserImpl)),
 	wire.Struct(new(apps_basic.AppRequestResolverImpl), "*"),
+	apps_basic.NewAppRequestDataCache,
+	wire.Bind(new(apps_basic.AppRequestDataCache), new(*apps_basic.AppRequestDataCacheImpl)),
+	apps_basic.NewAppRegistry,
+	wire.Bind(new(apps_basic.AppRegistry), new(*apps_basic.AppRegistryImpl)),
 	wire.Struct(new(apps_basic.AppReverseProxyFactoryImpl), "*"),
 	wire.Struct(new(apps_basic.AppSessionServiceImpl), "*"),
 	wire.Struct(new(apps_basic.AppRequestProxy), "*"),
@@ -163,6 +174,19 @@ var SharedSet = wire.NewSet(
 	wire.Struct(new(app_store.MaintainerHandler), "*"),
 	wire.Struct(new(app_store.VersionVerifierImpl), "*"),
 	wire.Struct(new(app_store.MaintainerRepositoryImpl), "*"),
+	wire.Struct(new(networking.RedirectRepositoryImpl), "*"),
+	wire.Struct(new(networking.AppDomainRepositoryImpl), "*"),
+	networking.NewRedirectService,
+	wire.Bind(new(networking.RedirectRepository), new(*networking.RedirectRepositoryImpl)),
+	wire.Bind(new(networking.RedirectService), new(*networking.RedirectServiceImpl)),
+	networking.NewAppDomainService,
+	wire.Bind(new(networking.AppDomainRepository), new(*networking.AppDomainRepositoryImpl)),
+	wire.Bind(new(networking.AppDomainService), new(*networking.AppDomainServiceImpl)),
+	tools.NewContainerInventoryService,
+	wire.Bind(new(tools.DockerContainerListAPI), new(*client.Client)),
+	wire.Bind(new(tools.ContainerInventoryService), new(*tools.ContainerInventoryServiceImpl)),
+	wire.Struct(new(networking.RedirectHandler), "*"),
+	wire.Struct(new(networking.AppDomainHandler), "*"),
 	wire.Struct(new(configs.ConfigsRepositoryImpl), "*"),
 	wire.Struct(new(configs.ConfigsServiceImpl), "*"),
 	wire.Struct(new(configs.OidcEmailExposureServiceImpl), "*"),
@@ -208,6 +232,8 @@ var SharedSet = wire.NewSet(
 	wire.Struct(new(u.OsWrapperImpl)),
 	wire.Struct(new(backups.BackupCreationAssemblerImpl), "*"),
 	wire.Struct(new(backups.BackupQueryServiceImpl), "*"),
+	wire.Struct(new(backups.DatabaseCacheServiceImpl), "*"),
+	wire.Bind(new(backups.DatabaseCacheService), new(*backups.DatabaseCacheServiceImpl)),
 	wire.Struct(new(backups.RestoreFinalizerImpl), "*"),
 	wire.Struct(new(u.AuthHelperImpl)),
 	wire.Struct(new(u.BytesSignerImpl)),

@@ -9,8 +9,12 @@ import (
 type Dns01Session struct {
 	Host           string
 	Order          *acme.Order
-	AuthzUrl       string
-	Challenge      *acme.Challenge
+	Challenges     []Dns01Challenge
 	CertificateKey *rsa.PrivateKey
 	Id             int
+}
+
+type Dns01Challenge struct {
+	AuthorizationURL string
+	Challenge        *acme.Challenge
 }

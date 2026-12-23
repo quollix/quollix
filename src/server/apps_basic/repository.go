@@ -6,6 +6,7 @@ import (
 
 	"server/tools"
 
+	"github.com/lib/pq"
 	u "github.com/quollix/common/utils"
 )
 
@@ -22,10 +23,11 @@ const appColumnsNoId = `
 	app_secret,
 	port,
 	automatic_backups_enabled,
-	automatic_updates_enabled
+	automatic_updates_enabled,
+	enabled_profiles
 `
 
-const appWriteValues = "$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13" // #nosec G101 (CWE-798): Potential hardcoded credentials
+const appWriteValues = "$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14, '{}'::text[])" // #nosec G101 (CWE-798): Potential hardcoded credentials
 
 const (
 	appSelect = `
@@ -44,17 +46,7 @@ const (
 		  AND ($3::text IS NULL OR apps.client_id = $3)
 	`
 
-	appRequestSelect = `
-		SELECT
-			apps.maintainer,
-			apps.app_name,
-			apps.access_policy,
-			apps.port
-		FROM apps
-		WHERE apps.app_name = $1
-	`
-
-	appUpdate = `UPDATE apps SET (` + appColumnsNoId + `) = (` + appWriteValues + `) WHERE app_id = $14`
+	appUpdate = `UPDATE apps SET (` + appColumnsNoId + `) = (` + appWriteValues + `) WHERE app_id = $15`
 
 	appInsert = `INSERT INTO apps (` + appColumnsNoId + `) VALUES (` + appWriteValues + `) RETURNING app_id`
 )
@@ -64,7 +56,6 @@ type AppRepository interface {
 	GetAppById(appId int) (*RepoApp, error)
 	GetAppByName(app string) (*RepoApp, error)
 	GetAppByClientId(clientId string) (*RepoApp, bool, error)
-	GetAppRequestData(appName string) (*AppRequestData, error)
 	ListApps() ([]RepoApp, error)
 	UpdateApp(app *RepoApp) error
 	DeleteApp(appId int) error
@@ -117,6 +108,7 @@ func (n *AppRepositoryImpl) CreateApp(app *RepoApp) (int, error) {
 	if err = tx.Commit(); err != nil {
 		return -1, u.Logger.NewError(err.Error())
 	}
+	app.AppId = appId
 	return appId, nil
 }
 
@@ -137,11 +129,6 @@ func (n *AppRepositoryImpl) GetAppByClientId(clientId string) (*RepoApp, bool, e
 		return app, exists, err
 	}
 	return app, true, nil
-}
-
-func (n *AppRepositoryImpl) GetAppRequestData(appName string) (*AppRequestData, error) {
-	row := n.DbProvider.GetDB().QueryRow(appRequestSelect, appName)
-	return scanAppRequestData(row)
 }
 
 func (n *AppRepositoryImpl) DeleteApp(appId int) error {
@@ -200,6 +187,7 @@ func appArgsNoId(app *RepoApp) []any {
 		app.Port,
 		app.AutomaticBackupsEnabled,
 		app.AutomaticUpdatesEnabled,
+		pq.Array(app.EnabledProfiles),
 	}
 }
 
@@ -287,6 +275,7 @@ func scanAppIfExists(scanner appRowScanner) (*RepoApp, bool, error) {
 		&app.Port,
 		&app.AutomaticBackupsEnabled,
 		&app.AutomaticUpdatesEnabled,
+		pq.Array(&app.EnabledProfiles),
 		&secrets,
 	); err != nil {
 		if err == sql.ErrNoRows {
@@ -303,19 +292,4 @@ func scanAppIfExists(scanner appRowScanner) (*RepoApp, bool, error) {
 		app.Secrets = map[string]string{}
 	}
 	return &app, true, nil
-}
-
-func scanAppRequestData(scanner appRowScanner) (*AppRequestData, error) {
-	var app AppRequestData
-
-	if err := scanner.Scan(
-		&app.Maintainer,
-		&app.AppName,
-		&app.AccessPolicy,
-		&app.Port,
-	); err != nil {
-		return nil, u.Logger.NewError(err.Error())
-	}
-
-	return &app, nil
 }

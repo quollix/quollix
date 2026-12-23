@@ -3,13 +3,11 @@ package tools
 import (
 	"fmt"
 	"os/exec"
-	"regexp"
 	"strings"
 
 	u "github.com/quollix/common/utils"
+	"github.com/quollix/common/validation"
 )
-
-var containerNamePattern = regexp.MustCompile(`^[a-z]{3,20}_[a-z]{3,20}_[a-z]{3,20}$`)
 
 const (
 	DockerHubRateLimitReachedErrorMessage      = "Docker Hub rate limit reached. Please try again later, consider using a Docker Hub account to increase your rate limit, or buy a Docker Hub subscription to remove rate limits."
@@ -30,7 +28,7 @@ type DockerService interface {
 	AttachBrandAppToNetwork(networkMaintainer, networkApp, host string)
 	DetachBrandAppFromNetwork(networkMaintainer, networkApp string)
 
-	StartAppContainer(maintainer, appName, composeFilePath string) error
+	StartAppContainer(maintainer, appName, composeFilePath string, profiles ...string) error
 	StopAppContainer(maintainer, appName, composeFilePath string)
 	StopAppContainers(containerNames []string)
 	RemoveVolumes(volumes []string)
@@ -148,14 +146,14 @@ func isProtectedDockerNetwork(networkName string) bool {
 	return networkName == OfficialDatabaseAppNetworkName
 }
 
-func (d *DockerServiceImpl) StartAppContainer(maintainer, appName, composeFilePath string) error {
+func (d *DockerServiceImpl) StartAppContainer(maintainer, appName, composeFilePath string, profiles ...string) error {
 	u.Logger.Info("Starting app", MaintainerField, maintainer, AppField, appName, "compose_file_path", composeFilePath)
-	output, err := d.CommandRunner.RunCommand(
-		"docker", "compose",
-		"-p", d.mergeNames(maintainer, appName),
-		"-f", composeFilePath,
-		"up", "-d",
-	)
+	args := []string{"compose", "-p", d.mergeNames(maintainer, appName), "-f", composeFilePath}
+	for _, profile := range profiles {
+		args = append(args, "--profile", profile)
+	}
+	args = append(args, "up", "-d")
+	output, err := d.CommandRunner.RunCommand("docker", args...)
 	if err = dockerComposeStartError(output.Combined(), err); err != nil {
 		d.StopAppContainer(maintainer, appName, composeFilePath)
 		return u.Logger.AddContext(err, "maintainer", maintainer, "app_name", appName, "compose_file_path", composeFilePath)
@@ -210,7 +208,7 @@ func (d *DockerServiceImpl) StopAppContainer(maintainer, appName, composeFilePat
 		"docker", "compose",
 		"-p", d.mergeNames(maintainer, appName),
 		"-f", composeFilePath,
-		"down",
+		"--profile", "*", "down",
 	)
 	if err != nil {
 		u.Logger.Error(err)
@@ -251,9 +249,13 @@ func (d *DockerServiceImpl) BuildDockerImage(nameWithTag, dockerfilePath string,
 	return nil
 }
 
+func BuildContainerName(maintainer, app, service string) string {
+	return maintainer + "_" + app + "_" + service
+}
+
 func ParseContainerName(name string) (*ContainerIdentity, bool) {
 	name = strings.TrimPrefix(name, "/")
-	if !containerNamePattern.MatchString(name) {
+	if validation.Validate("Container name", validation.FieldAppContainerName, name) != nil {
 		return nil, false
 	}
 	parts := strings.Split(name, "_")

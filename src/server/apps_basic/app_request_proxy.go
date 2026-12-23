@@ -18,33 +18,21 @@ type AppRequestProxy struct {
 	AppReverseProxyFactory AppReverseProxyFactory
 }
 
-var (
-	expectedSecretDoesNotExistErrors = u.MapOf(users.SecretDoesNotExistError)
-)
+var expectedSecretDoesNotExistErrors = u.MapOf(users.SecretDoesNotExistError)
 
-func (a *AppRequestProxy) ProxyRequestToTheAppsDockerContainer(w http.ResponseWriter, r *http.Request) {
-	u.Logger.Debug("Proxying request")
-	resolvedAppRequest, err := a.AppRequestResolver.ResolveAppRequest(r)
+func (a *AppRequestProxy) ProxyAppRequest(w http.ResponseWriter, r *http.Request, containerName string) {
+	resolvedAppRequest, err := a.AppRequestResolver.ResolveAppRequest(r, containerName)
 	if err != nil {
 		u.WriteResponseError(w, nil, err)
 		return
 	}
 	if !resolvedAppRequest.AppExists {
-		a.writeAppUnavailablePage(w, resolvedAppRequest.BaseDomain)
+		tools.WriteAppUnavailablePage(w, resolvedAppRequest.BaseDomain)
 		return
 	}
 	app := resolvedAppRequest.App
 
-	secret, isPresent, isValidValue := a.AppRequestParser.GetQuerySecret(r)
-	if !isValidValue {
-		u.WriteResponseErrorAlways(w, u.Logger.NewError("invalid input"))
-		return
-	}
-	if isPresent {
-		err = a.exchangeSecretAgainstAuthenticationCookieAndInstructBrowserToRepeatThatRequest(w, r, secret, app)
-		if err != nil {
-			u.Logger.Error(err)
-		}
+	if a.handleSecretQuery(w, r, app) {
 		return
 	}
 
@@ -55,38 +43,52 @@ func (a *AppRequestProxy) ProxyRequestToTheAppsDockerContainer(w http.ResponseWr
 	}
 	switch authorizationStatus {
 	case AppRequestAuthorized:
+		if resolvedAppRequest.Port == "" {
+			http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+			return
+		}
+		considerAllowingLongLivedConnection(w, app)
+		a.AppReverseProxyFactory.CreateProxyToContainer(r, resolvedAppRequest.ContainerName, resolvedAppRequest.Port).ServeHTTP(w, r)
+		return
 	case AppRequestMissingSession:
-		a.redirectToBrandAppOpen(w, r, resolvedAppRequest.BaseDomain, app.AppName)
+		a.redirectToBrandAppOpen(w, r, resolvedAppRequest.BaseDomain, app.AppName, resolvedAppRequest.MappedDomain)
 		return
 	case AppRequestAccessDenied:
-		a.writeAppUnavailablePage(w, resolvedAppRequest.BaseDomain)
+		tools.WriteAppUnavailablePage(w, resolvedAppRequest.BaseDomain)
 		return
 	default:
 		u.WriteResponseErrorAlways(w, u.Logger.NewError("unknown app request authorization status"))
 		return
 	}
-
-	considerAllowingLongLivedConnection(w, app)
-
-	proxy := a.AppReverseProxyFactory.CreateProxyRequest(r, *app)
-	proxy.ServeHTTP(w, r)
 }
 
-func (a *AppRequestProxy) writeAppUnavailablePage(w http.ResponseWriter, baseDomain string) {
-	if err := tools.WriteAppUnavailablePage(w, baseDomain); err != nil {
+func (a *AppRequestProxy) handleSecretQuery(w http.ResponseWriter, r *http.Request, app *AppRequestData) bool {
+	secret, isPresent, isValidValue := a.AppRequestParser.GetQuerySecret(r)
+	if !isValidValue {
+		u.WriteResponseErrorAlways(w, u.Logger.NewError("invalid input"))
+		return true
+	}
+	if !isPresent {
+		return false
+	}
+	if err := a.exchangeSecretAgainstAuthenticationCookieAndInstructBrowserToRepeatThatRequest(w, r, secret, app); err != nil {
 		u.Logger.Error(err)
 	}
+	return true
 }
 
-func (a *AppRequestProxy) redirectToBrandAppOpen(w http.ResponseWriter, r *http.Request, baseDomain, appName string) {
+func (a *AppRequestProxy) redirectToBrandAppOpen(w http.ResponseWriter, r *http.Request, baseDomain, appName, mappedDomain string) {
 	openURL := url.URL{
 		Scheme: "https",
 		Host:   tools.BrandAppDomainPrefix + baseDomain,
 		Path:   api.Paths.FrontendAppOpen,
 	}
 	query := openURL.Query()
-	query.Set("app", appName)
-	query.Set("path", r.URL.RequestURI())
+	query.Set(tools.AppOpenQueryApp, appName)
+	if mappedDomain != "" {
+		query.Set(tools.AppOpenQueryMappedDomain, mappedDomain)
+	}
+	query.Set(tools.AppOpenQueryPath, r.URL.RequestURI())
 	openURL.RawQuery = query.Encode()
 
 	http.Redirect(w, r, openURL.String(), http.StatusFound)
@@ -117,7 +119,9 @@ func (a *AppRequestProxy) exchangeSecretAgainstAuthenticationCookieAndInstructBr
 	http.SetCookie(w, cookie)
 
 	redirectURL := *r.URL
-	redirectURL.RawQuery = ""
+	query := redirectURL.Query()
+	query.Del(api.BrandAppQuerySecretName)
+	redirectURL.RawQuery = query.Encode()
 	http.Redirect(w, r, redirectURL.String(), http.StatusFound) // #nosec G710: redirect intentionally returns the browser to the same request URL without the exchanged secret
 	return nil
 }

@@ -52,8 +52,6 @@ window.updateOperationIndicator = async function() {
 
   } catch (error) {
     console.log(error)
-    requestIndicatorElement.style.display = 'none'
-    currentOperationElement.textContent = ''
   }
 }
 

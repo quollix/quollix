@@ -1,0 +1,21 @@
+<section id="app-extensions">
+    <div class="actions-row">
+        <button type="button" class="lean"
+            onclick="location.href='{{$.Static.Paths.FrontendAppsWithExtensions}}'">Back</button>
+        <button type="button" id="apply-extensions" class="lean"
+            onclick="applyExtensions('{{.Page.App.AppId}}')">Apply</button>
+    </div>
+    <br>
+    <ul>
+        <li>Maintainer: {{.Page.App.Maintainer}}</li>
+        <li>App: {{.Page.App.AppName}}</li>
+    </ul>
+    {{range .Page.App.AvailableProfiles}}
+    <p>
+        <label>
+            <input type="checkbox" id="extension-{{.}}" value="{{.}}" {{if index $.Page.Enabled .}}checked{{end}}>
+            {{.}}
+        </label>
+    </p>
+    {{end}}
+</section>

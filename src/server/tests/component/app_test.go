@@ -30,6 +30,9 @@ func TestPruningApp(t *testing.T) {
 	assert.Equal(t, 2, len(ListInstalledApps(t, client)))
 	assert.Nil(t, client.Apps.Delete(installedSampleApp.AppId))
 	assert.Equal(t, 1, len(ListInstalledApps(t, client)))
+	statusCode, _, body, err := requestSampleAppWithUrlNoRedirect(sampleAppHttpsUrl, nil)
+	assert.Nil(t, err)
+	assertAppUnavailablePage(t, statusCode, body)
 }
 
 func TestSampleAppReceivesConfiguredEnvValues(t *testing.T) {
@@ -42,32 +45,32 @@ func TestSampleAppReceivesConfiguredEnvValues(t *testing.T) {
 	assert.Nil(t, err)
 
 	app := GetInstalledSample(t, client)
-	appClient := GetAppClient(t, client)
+	appClient := GetSampleAppClient(t, client)
 
 	// Apps must not inherit Quollix's environment because it may contain secrets. PROFILE=DEV is the test probe.
-	hostProfile, err := ReadSampleAppEnvValue(appClient, "HOST_PROFILE_PROBE")
+	hostProfile, err := readSampleAppEnvValue(appClient, "HOST_PROFILE_PROBE")
 	assert.Nil(t, err)
 	assert.Equal(t, "", hostProfile)
 
-	serverURL, err := ReadSampleAppEnvValue(appClient, "SERVER_URL")
+	serverURL, err := readSampleAppEnvValue(appClient, "SERVER_URL")
 	assert.Nil(t, err)
 	assert.Equal(t, "https://sampleapp.localhost", serverURL)
-	baseDomain, err := ReadSampleAppEnvValue(appClient, tools.ComposeEnvVars.BaseDomain)
+	baseDomain, err := readSampleAppEnvValue(appClient, tools.ComposeEnvVars.BaseDomain)
 	assert.Nil(t, err)
 	assert.Equal(t, "localhost", baseDomain)
 	baseDomainIsSet, err := readSampleAppUrl(appClient, sampleAppHttpsUrl+"/env-present/"+tools.ComposeEnvVars.BaseDomain)
 	assert.Nil(t, err)
 	assert.Equal(t, "true", baseDomainIsSet)
 
-	clientId, err := ReadSampleAppEnvValue(appClient, "OIDC_CLIENT_ID")
+	clientId, err := readSampleAppEnvValue(appClient, "OIDC_CLIENT_ID")
 	assert.Nil(t, err)
 	assert.Equal(t, app.ClientId, clientId)
 
-	clientSecret, err := ReadSampleAppEnvValue(appClient, "OIDC_CLIENT_SECRET")
+	clientSecret, err := readSampleAppEnvValue(appClient, "OIDC_CLIENT_SECRET")
 	assert.Nil(t, err)
 	assert.Equal(t, app.ClientSecret, clientSecret)
 
-	ianaTimezone, err := ReadSampleAppEnvValue(appClient, tools.ComposeEnvVars.IanaTimeZone)
+	ianaTimezone, err := readSampleAppEnvValue(appClient, tools.ComposeEnvVars.IanaTimeZone)
 	assert.Nil(t, err)
 	assert.Equal(t, "Europe/London", ianaTimezone)
 
@@ -87,16 +90,16 @@ func TestSampleAppReceivesConfiguredEnvValues(t *testing.T) {
 		assert.Equal(t, "false", isSet)
 	}
 
-	sharedSecret, err := ReadSampleAppEnvValue(appClient, "SECRET_SAMPLE_SHARED")
+	sharedSecret, err := readSampleAppEnvValue(appClient, "SECRET_SAMPLE_SHARED")
 	assert.Nil(t, err)
 	assert.Equal(t, 64, len(sharedSecret))
 
-	versionSecret, err := ReadSampleAppEnvValue(appClient, "SECRET_SAMPLE_VERSION_TWO")
+	versionSecret, err := readSampleAppEnvValue(appClient, "SECRET_SAMPLE_VERSION_TWO")
 	assert.Nil(t, err)
 	assert.Equal(t, 64, len(versionSecret))
 	assert.True(t, sharedSecret != versionSecret)
 
-	migratedPassword, err := ReadSampleAppEnvValue(appClient, "SAMPLE_LEGACY_PASSWORD")
+	migratedPassword, err := readSampleAppEnvValue(appClient, "SAMPLE_LEGACY_PASSWORD")
 	assert.Nil(t, err)
 	assert.Equal(t, 64, len(migratedPassword))
 	assert.True(t, migratedPassword != "password")
@@ -108,17 +111,17 @@ func TestReinstallingSampleAppRenewsSecrets(t *testing.T) {
 
 	firstInstall, err := InstallAndStartSample(t, client, "2.0")
 	assert.Nil(t, err)
-	firstAppClient := GetAppClient(t, client)
-	firstSharedSecret := ReadRequiredSampleAppEnvValue(t, firstAppClient, "SECRET_SAMPLE_SHARED")
-	firstVersionSecret := ReadRequiredSampleAppEnvValue(t, firstAppClient, "SECRET_SAMPLE_VERSION_TWO")
+	firstAppClient := GetSampleAppClient(t, client)
+	firstSharedSecret := readRequiredSampleAppEnvValue(t, firstAppClient, "SECRET_SAMPLE_SHARED")
+	firstVersionSecret := readRequiredSampleAppEnvValue(t, firstAppClient, "SECRET_SAMPLE_VERSION_TWO")
 
 	assert.Nil(t, client.Apps.Delete(firstInstall.AppId))
 
 	_, err = InstallAndStartSample(t, client, "2.0")
 	assert.Nil(t, err)
-	secondAppClient := GetAppClient(t, client)
-	secondSharedSecret := ReadRequiredSampleAppEnvValue(t, secondAppClient, "SECRET_SAMPLE_SHARED")
-	secondVersionSecret := ReadRequiredSampleAppEnvValue(t, secondAppClient, "SECRET_SAMPLE_VERSION_TWO")
+	secondAppClient := GetSampleAppClient(t, client)
+	secondSharedSecret := readRequiredSampleAppEnvValue(t, secondAppClient, "SECRET_SAMPLE_SHARED")
+	secondVersionSecret := readRequiredSampleAppEnvValue(t, secondAppClient, "SECRET_SAMPLE_VERSION_TWO")
 
 	assert.True(t, firstSharedSecret != secondSharedSecret)
 	assert.True(t, firstVersionSecret != secondVersionSecret)
@@ -130,19 +133,19 @@ func TestUpdatingSampleAppPreservesExistingSecretsAndGeneratesNewSecrets(t *test
 
 	appBeforeUpdate, err := InstallAndStartSample(t, client, "1.0")
 	assert.Nil(t, err)
-	appClientBeforeUpdate := GetAppClient(t, client)
-	sharedSecretBeforeUpdate := ReadRequiredSampleAppEnvValue(t, appClientBeforeUpdate, "SECRET_SAMPLE_SHARED")
-	versionOneSecret := ReadRequiredSampleAppEnvValue(t, appClientBeforeUpdate, "SECRET_SAMPLE_VERSION_ONE")
-	legacyPasswordBeforeUpdate, err := ReadSampleAppEnvValue(appClientBeforeUpdate, "SAMPLE_LEGACY_PASSWORD")
+	appClientBeforeUpdate := GetSampleAppClient(t, client)
+	sharedSecretBeforeUpdate := readRequiredSampleAppEnvValue(t, appClientBeforeUpdate, "SECRET_SAMPLE_SHARED")
+	versionOneSecret := readRequiredSampleAppEnvValue(t, appClientBeforeUpdate, "SECRET_SAMPLE_VERSION_ONE")
+	legacyPasswordBeforeUpdate, err := readSampleAppEnvValue(appClientBeforeUpdate, "SAMPLE_LEGACY_PASSWORD")
 	assert.Nil(t, err)
 	assert.Equal(t, "password", legacyPasswordBeforeUpdate)
 
 	assert.Nil(t, client.Apps.Update(appBeforeUpdate.AppId))
 
-	appClientAfterUpdate := GetAppClient(t, client)
-	sharedSecretAfterUpdate := ReadRequiredSampleAppEnvValue(t, appClientAfterUpdate, "SECRET_SAMPLE_SHARED")
-	versionTwoSecret := ReadRequiredSampleAppEnvValue(t, appClientAfterUpdate, "SECRET_SAMPLE_VERSION_TWO")
-	migratedPasswordAfterUpdate, err := ReadSampleAppEnvValue(appClientAfterUpdate, "SAMPLE_LEGACY_PASSWORD")
+	appClientAfterUpdate := GetSampleAppClient(t, client)
+	sharedSecretAfterUpdate := readRequiredSampleAppEnvValue(t, appClientAfterUpdate, "SECRET_SAMPLE_SHARED")
+	versionTwoSecret := readRequiredSampleAppEnvValue(t, appClientAfterUpdate, "SECRET_SAMPLE_VERSION_TWO")
+	migratedPasswordAfterUpdate, err := readSampleAppEnvValue(appClientAfterUpdate, "SAMPLE_LEGACY_PASSWORD")
 	assert.Nil(t, err)
 
 	assert.Equal(t, sharedSecretBeforeUpdate, sharedSecretAfterUpdate)
@@ -192,8 +195,8 @@ func TestRegeneratingSampleAppSecretChangesStoredSecret(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, 64, len(storedSecretBeforeRegeneration))
 
-	appClient := GetAppClient(t, client)
-	runningSecretBeforeRegeneration := ReadRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED")
+	appClient := GetSampleAppClient(t, client)
+	runningSecretBeforeRegeneration := readRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED")
 	assert.Equal(t, storedSecretBeforeRegeneration, runningSecretBeforeRegeneration)
 
 	assert.Nil(t, client.Apps.RegenerateSecret(installedApp.AppId, "SECRET_SAMPLE_SHARED"))
@@ -203,14 +206,14 @@ func TestRegeneratingSampleAppSecretChangesStoredSecret(t *testing.T) {
 	assert.Equal(t, 64, len(storedSecretAfterRegeneration))
 	assert.True(t, storedSecretAfterRegeneration != storedSecretBeforeRegeneration)
 
-	runningSecretAfterRegeneration := ReadRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED")
+	runningSecretAfterRegeneration := readRequiredSampleAppEnvValue(t, appClient, "SECRET_SAMPLE_SHARED")
 	assert.Equal(t, runningSecretBeforeRegeneration, runningSecretAfterRegeneration)
 
 	assert.Nil(t, client.Apps.Stop(installedApp.AppId))
 	assert.Nil(t, client.Apps.Start(installedApp.AppId))
 
-	appClientAfterRestart := GetAppClient(t, client)
-	runningSecretAfterRestart := ReadRequiredSampleAppEnvValue(t, appClientAfterRestart, "SECRET_SAMPLE_SHARED")
+	appClientAfterRestart := GetSampleAppClient(t, client)
+	runningSecretAfterRestart := readRequiredSampleAppEnvValue(t, appClientAfterRestart, "SECRET_SAMPLE_SHARED")
 	assert.Equal(t, storedSecretAfterRegeneration, runningSecretAfterRestart)
 }
 
@@ -312,7 +315,7 @@ func TestDeletingApp(t *testing.T) {
 	ExpectDockerObject(t, Container, false)
 }
 
-func TestCantChangeAccessPolicyOfDatabaseApp(t *testing.T) {
+func TestRestrictedOperationsOnDatabaseApp(t *testing.T) {
 	client := GetClientAndLogin(t)
 	defer client.Test.ResetTestState()
 
@@ -321,6 +324,9 @@ func TestCantChangeAccessPolicyOfDatabaseApp(t *testing.T) {
 	databaseApp := installedApps[0]
 	err := client.Apps.SetAccessPolicy(databaseApp.AppId, api.Policies.PublicAccessPolicy)
 	assert.NotNil(t, err)
+	u.AssertDeepStackErrorFromRequest(t, err, apps_basic.OperationNotAllowedOnOfficialDatabaseAppError)
+
+	err = client.Apps.SetEnabledProfiles(databaseApp.AppId, []string{"editor"})
 	u.AssertDeepStackErrorFromRequest(t, err, apps_basic.OperationNotAllowedOnOfficialDatabaseAppError)
 }
 
@@ -362,10 +368,7 @@ func TestInstalledAppListing_ByAccessPolicy(t *testing.T) {
 	sampleApp, err := InstallSample(t, adminClient, "2.0")
 	assert.Nil(t, err)
 	assert.Nil(t, adminClient.Apps.Start(sampleApp.AppId))
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, "userpassword", SampleUserEmail)
-
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, "userpassword"))
+	userClient := inviteAndSignInSampleUser(t, adminClient)
 	anonymousClient := api_client.NewQuollixClient()
 
 	type listingExpectation struct {
@@ -563,7 +566,7 @@ func TestUploadWithBadContent(t *testing.T) {
 	defer client.Test.ResetTestState()
 
 	sampleAppContentString := string(getSampleAppContent())
-	invalidContainerName := fmt.Sprintf("container_name: %s_%s_%s", tools.SampleMaintainer, tools.SampleApp, tools.SampleApp)
+	invalidContainerName := "container_name: " + tools.SampleAppContainerName
 	replacementContainerName := fmt.Sprintf("container_name: %s2_%s_%s", tools.SampleMaintainer, tools.SampleApp, tools.SampleApp)
 	badSampleAppContent := []byte(strings.Replace(sampleAppContentString, invalidContainerName, replacementContainerName, 1))
 
@@ -606,6 +609,8 @@ func TestUploadingAppAlreadyExistingUpdatesIt(t *testing.T) {
 	assert.Equal(t, "3000", sampleAppOld.Port)
 	assert.True(t, sampleAppOld.AutomaticUpdatesEnabled)
 	assert.True(t, sampleAppOld.AutomaticBackupsEnabled)
+	assert.Nil(t, client.Apps.SetEnabledProfiles(sampleAppOld.AppId, []string{"editor", "legacy"}))
+	assert.Equal(t, []string{"editor", "legacy"}, GetInstalledSample(t, client).EnabledProfiles)
 	assert.Nil(t, client.Apps.SetAccessPolicy(sampleAppOld.AppId, api.Policies.PublicAccessPolicy))
 
 	originalVersionFile := api.BinaryFile{
@@ -630,9 +635,12 @@ func TestUploadingAppAlreadyExistingUpdatesIt(t *testing.T) {
 	assert.Equal(t, tools.SampleAppVersion2CreationTimestamp, sampleAppNew.VersionCreationTimestamp)
 	assert.Equal(t, "3001", sampleAppNew.Port)
 	assert.Equal(t, originalVersionFile.Content, sampleAppNew.VersionContent)
+	assert.Equal(t, []string{"editor", "office"}, sampleAppNew.AvailableProfiles)
+	assert.Equal(t, []string{"editor", "legacy"}, sampleAppNew.EnabledProfiles)
 	assert.Equal(t, api.Policies.PublicAccessPolicy, sampleAppNew.AccessPolicy)
 	assert.True(t, sampleAppNew.AutomaticUpdatesEnabled)
 	assert.True(t, sampleAppNew.AutomaticBackupsEnabled)
+	assert.Nil(t, AssertSampleAppDefaultContent(client, false))
 }
 
 func TestUploadingAppAlreadyExistWithDifferentMaintainerIsRejected(t *testing.T) {
@@ -708,10 +716,10 @@ func TestUpdatesAndPreUpdateBackupCreation(t *testing.T) {
 	appBeforeUpdate.AccessPolicy = api.Policies.PublicAccessPolicy
 	assert.Nil(t, client.Apps.Start(appBeforeUpdate.AppId))
 
-	appClient := GetAppClient(t, client)
-	assert.Nil(t, AssertSampleAppContent(appClient, "this is version 1.0"))
-	assert.Nil(t, StoreStringInSampleApp(appClient, "persisted before update"))
-	persistedContent, err := ReadStringFromSampleApp(appClient)
+	appClient := GetSampleAppClient(t, client)
+	assert.Nil(t, assertSampleAppContent(appClient, "this is version 1.0"))
+	assert.Nil(t, storeStringInSampleApp(appClient, "persisted before update"))
+	persistedContent, err := readStringFromSampleApp(appClient)
 	assert.Nil(t, err)
 	assert.Equal(t, "persisted before update", persistedContent)
 
@@ -723,8 +731,8 @@ func TestUpdatesAndPreUpdateBackupCreation(t *testing.T) {
 	assert.Nil(t, client.Apps.Update(appBeforeUpdate.AppId))
 	appAfterUpdate := GetInstalledSample(t, client)
 	assert.Equal(t, "2.0", appAfterUpdate.VersionName)
-	assert.Nil(t, AssertSampleAppContent(appClient, "this is version 2.0"))
-	persistedContent, err = ReadStringFromSampleApp(appClient)
+	assert.Nil(t, assertSampleAppContent(appClient, "this is version 2.0"))
+	persistedContent, err = readStringFromSampleApp(appClient)
 	assert.Nil(t, err)
 	assert.Equal(t, "persisted before update", persistedContent)
 

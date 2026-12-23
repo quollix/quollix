@@ -2,6 +2,7 @@ package apps_advanced
 
 import (
 	"maps"
+	"slices"
 
 	"server/app_migrations"
 	"server/app_store"
@@ -194,6 +195,7 @@ func (b *AppsServiceAdvancedImpl) replaceInstalledAppVersion(app *apps_basic.Rep
 	newApp.AutomaticUpdatesEnabled = app.AutomaticUpdatesEnabled
 	newApp.AutomaticBackupsEnabled = app.AutomaticBackupsEnabled
 	newApp.Metadata = maps.Clone(app.Metadata)
+	newApp.EnabledProfiles = slices.Clone(app.EnabledProfiles)
 
 	oldComposeContent, err := apps_basic.CompleteAppComposeYaml(app, "", "", api.ObservabilitySettings{}, u.EmailConfig{})
 	if err != nil {

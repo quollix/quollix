@@ -11,6 +11,7 @@ import (
 	"server/configs"
 	"server/di"
 	"server/maintenance/retention"
+	"server/networking"
 	"server/oidc_client"
 	"server/oidc_provider"
 	"server/tools"
@@ -40,6 +41,8 @@ var (
 	MaintainerRepo       *app_store.MaintainerRepositoryImpl
 	AlertSettingsRepo    *alerts.AlertSettingsRepositoryImpl
 	AlertStateRepo       *alerts.StateRepositoryImpl
+	RedirectRepo         *networking.RedirectRepositoryImpl
+	AppDomainRepo        *networking.AppDomainRepositoryImpl
 )
 
 func InitDeps() {
@@ -84,6 +87,8 @@ func InitDeps() {
 	MaintainerRepo = &app_store.MaintainerRepositoryImpl{DbProvider: DatabaseConnector}
 	AlertSettingsRepo = &alerts.AlertSettingsRepositoryImpl{ConfigsRepository: ConfigRepo}
 	AlertStateRepo = &alerts.StateRepositoryImpl{ConfigsRepository: ConfigRepo}
+	RedirectRepo = &networking.RedirectRepositoryImpl{DbConnector: DatabaseConnector}
+	AppDomainRepo = &networking.AppDomainRepositoryImpl{DbConnector: DatabaseConnector}
 	isInitialized = true
 }
 

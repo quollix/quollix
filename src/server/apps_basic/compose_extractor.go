@@ -1,6 +1,8 @@
 package apps_basic
 
 import (
+	"slices"
+
 	u "github.com/quollix/common/utils"
 	"gopkg.in/yaml.v3"
 )
@@ -19,6 +21,19 @@ type ComposeExtractorImpl struct{}
 type DockerComposeYaml struct {
 	Services map[string]any `yaml:"services"`
 	Volumes  map[string]any `yaml:"volumes"`
+}
+
+func ExtractAvailableProfiles(composeContent []byte) ([]string, error) {
+	var compose ComposeFile
+	if err := yaml.Unmarshal(composeContent, &compose); err != nil {
+		return nil, err
+	}
+	var profiles []string
+	for _, service := range compose.Services {
+		profiles = append(profiles, service.Profiles...)
+	}
+	slices.Sort(profiles)
+	return slices.Compact(profiles), nil
 }
 
 func (e *ComposeExtractorImpl) Extract(data []byte) ([]string, []string, error) {

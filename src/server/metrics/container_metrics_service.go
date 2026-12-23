@@ -9,14 +9,8 @@ import (
 	containertypes "github.com/moby/moby/api/types/container"
 )
 
-type MetricsContainer struct {
-	ID       string
-	Identity tools.ContainerIdentity
-}
-
 type ContainerMetricsService interface {
-	ListContainers() ([]MetricsContainer, error)
-	CollectContainer(MetricsContainer) (*ContainerMetricsSample, error)
+	CollectContainer(tools.RunningAppContainer) (*ContainerMetricsSample, error)
 }
 
 type ContainerMetricsServiceImpl struct {
@@ -27,24 +21,7 @@ func NewContainerMetricsService(client DockerStatsClient) *ContainerMetricsServi
 	return &ContainerMetricsServiceImpl{DockerStatsClient: client}
 }
 
-func (s *ContainerMetricsServiceImpl) ListContainers() ([]MetricsContainer, error) {
-	running, err := s.DockerStatsClient.ListRunningContainers()
-	if err != nil {
-		return nil, err
-	}
-	var matching []MetricsContainer
-	for _, container := range running {
-		for _, name := range container.Names {
-			if identity, valid := tools.ParseContainerName(name); valid {
-				matching = append(matching, MetricsContainer{ID: container.ID, Identity: *identity})
-				break
-			}
-		}
-	}
-	return matching, nil
-}
-
-func (s *ContainerMetricsServiceImpl) CollectContainer(container MetricsContainer) (*ContainerMetricsSample, error) {
+func (s *ContainerMetricsServiceImpl) CollectContainer(container tools.RunningAppContainer) (*ContainerMetricsSample, error) {
 	stats, err := s.DockerStatsClient.ReadStats(container.ID)
 	if err != nil {
 		return nil, err

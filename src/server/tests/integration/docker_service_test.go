@@ -20,7 +20,7 @@ var (
 	sampleMaintainer    = "samplemaintainer"
 	sampleApp           = "sampleapp"
 	sampleNetwork       = sampleMaintainer + "_" + sampleApp
-	sampleContainerName = fmt.Sprintf("%s_%s_%s", sampleMaintainer, sampleApp, sampleApp)
+	sampleContainerName = tools.BuildContainerName(sampleMaintainer, sampleApp, sampleApp)
 	sampleImageTag      = "quollix-test-image:latest"
 
 	dockerService = &tools.DockerServiceImpl{CommandRunner: &tools.CommandRunnerImpl{Config: &tools.GlobalConfig{}}}

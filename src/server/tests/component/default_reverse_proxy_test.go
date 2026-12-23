@@ -31,7 +31,7 @@ func TestDefaultDeploymentRedirectsHttpAndForwardsHttpsProto(t *testing.T) {
 	defer client.Test.ResetTestState()
 	_, err = InstallAndStartSample(t, client, "2.0")
 	assert.Nil(t, err)
-	appClient := GetAppClient(t, client)
+	appClient := GetSampleAppClient(t, client)
 	proto, err := ReadSampleAppHeaderValue(appClient, sampleAppHttpsUrl, "X-Forwarded-Proto")
 	assert.Nil(t, err)
 	assert.Equal(t, tools.AppForwardedProtoHttps, proto)

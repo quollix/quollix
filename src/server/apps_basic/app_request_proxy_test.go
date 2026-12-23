@@ -38,15 +38,17 @@ func newAppRequestProxyTestDependencies(t *testing.T) *appRequestProxyTestDepend
 
 func getSampleAppRequestData() *AppRequestData {
 	return &AppRequestData{
-		Maintainer: "maintainer",
-		AppName:    "sample-app",
+		AppId:        7,
+		Maintainer:   "maintainer",
+		AppName:      "sample-app",
+		AccessPolicy: api.Policies.PublicAccessPolicy,
+		Port:         "80",
 	}
 }
 
 func getResolvedSampleAppRequest() *ResolvedAppRequest {
 	return &ResolvedAppRequest{
 		BaseDomain: "example.com",
-		AppName:    "sample-app",
 		App:        getSampleAppRequestData(),
 		AppExists:  true,
 	}
@@ -55,7 +57,7 @@ func getResolvedSampleAppRequest() *ResolvedAppRequest {
 func getResolvedUnknownAppRequest() *ResolvedAppRequest {
 	return &ResolvedAppRequest{
 		BaseDomain: "example.com",
-		AppName:    "unknown-app",
+		App:        &AppRequestData{},
 		AppExists:  false,
 	}
 }
@@ -67,7 +69,6 @@ func TestAppRequestProxy_ExchangeSecretSetsCookieAndRedirectsWithoutSecret(t *te
 	}
 	app := &AppRequestData{
 		Maintainer: "maintainer",
-		AppName:    "sample-app",
 	}
 	cookie := &http.Cookie{
 		Name:     api.BrandAppAuthCookieName,
@@ -80,7 +81,7 @@ func TestAppRequestProxy_ExchangeSecretSetsCookieAndRedirectsWithoutSecret(t *te
 		Return(cookie, nil)
 
 	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, "/path?secret=secret-value", nil)
+	request := httptest.NewRequest(http.MethodGet, "/path?quollix-secret=secret-value&id=123", nil)
 	err := proxy.exchangeSecretAgainstAuthenticationCookieAndInstructBrowserToRepeatThatRequest(response, request, "secret-value", app)
 	assert.Nil(t, err)
 
@@ -90,7 +91,7 @@ func TestAppRequestProxy_ExchangeSecretSetsCookieAndRedirectsWithoutSecret(t *te
 	cookies := result.Cookies()
 	assert.Equal(t, 1, len(cookies))
 	assert.Equal(t, cookie.Value, cookies[0].Value)
-	assert.Equal(t, "/path", result.Header.Get("Location"))
+	assert.Equal(t, "/path?id=123", result.Header.Get("Location"))
 }
 
 func TestAppRequestProxy_MissingAppCookieRedirectsToBrandAppOpen(t *testing.T) {
@@ -98,11 +99,11 @@ func TestAppRequestProxy_MissingAppCookieRedirectsToBrandAppOpen(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "https://sample-app.example.com/docs/view?id=123", nil)
 	response := httptest.NewRecorder()
 	resolvedAppRequest := getResolvedSampleAppRequest()
-	deps.appRequestResolver.EXPECT().ResolveAppRequest(request).Return(resolvedAppRequest, nil)
+	deps.appRequestResolver.EXPECT().ResolveAppRequest(request, "").Return(resolvedAppRequest, nil)
 	deps.appRequestParser.EXPECT().GetQuerySecret(request).Return("", false, true)
 	deps.appSessionService.EXPECT().AuthorizeAppRequest(request, resolvedAppRequest.App).Return(AppRequestMissingSession, nil)
 
-	deps.proxy.ProxyRequestToTheAppsDockerContainer(response, request)
+	deps.proxy.ProxyAppRequest(response, request, "")
 
 	result := response.Result()
 	defer u.Close(result.Body)
@@ -121,11 +122,11 @@ func TestAppRequestProxy_AccessDeniedReturnsAppUnavailablePage(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "https://sample-app.example.com/docs/view", nil)
 	response := httptest.NewRecorder()
 	resolvedAppRequest := getResolvedSampleAppRequest()
-	deps.appRequestResolver.EXPECT().ResolveAppRequest(request).Return(resolvedAppRequest, nil)
+	deps.appRequestResolver.EXPECT().ResolveAppRequest(request, "").Return(resolvedAppRequest, nil)
 	deps.appRequestParser.EXPECT().GetQuerySecret(request).Return("", false, true)
 	deps.appSessionService.EXPECT().AuthorizeAppRequest(request, resolvedAppRequest.App).Return(AppRequestAccessDenied, nil)
 
-	deps.proxy.ProxyRequestToTheAppsDockerContainer(response, request)
+	deps.proxy.ProxyAppRequest(response, request, "")
 
 	result := response.Result()
 	defer u.Close(result.Body)
@@ -139,9 +140,9 @@ func TestAppRequestProxy_UnknownAppReturnsAppUnavailablePage(t *testing.T) {
 	deps := newAppRequestProxyTestDependencies(t)
 	request := httptest.NewRequest(http.MethodGet, "https://unknown-app.example.com/docs/view", nil)
 	response := httptest.NewRecorder()
-	deps.appRequestResolver.EXPECT().ResolveAppRequest(request).Return(getResolvedUnknownAppRequest(), nil)
+	deps.appRequestResolver.EXPECT().ResolveAppRequest(request, "").Return(getResolvedUnknownAppRequest(), nil)
 
-	deps.proxy.ProxyRequestToTheAppsDockerContainer(response, request)
+	deps.proxy.ProxyAppRequest(response, request, "")
 
 	result := response.Result()
 	defer u.Close(result.Body)

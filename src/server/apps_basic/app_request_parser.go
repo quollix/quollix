@@ -12,7 +12,6 @@ import (
 )
 
 type AppRequestParser interface {
-	GetHostFromRequestHost(rawHost string) string
 	GetAppNameFromRequestHost(requestHost, baseDomain string) (string, error)
 	GetQuerySecret(r *http.Request) (string, bool, bool)
 }
@@ -21,17 +20,11 @@ const HostDoesNotEndWithBaseDomainError = "host in HTTP request does not end wit
 
 type AppRequestParserImpl struct{}
 
-func (a *AppRequestParserImpl) GetHostFromRequestHost(rawHost string) string {
-	host, port, err := net.SplitHostPort(rawHost)
-	if err != nil {
-		return rawHost
+func NormalizeRequestHost(rawHost string) string {
+	if host, _, err := net.SplitHostPort(rawHost); err == nil {
+		rawHost = host
 	}
-
-	if port != "80" && port != "443" {
-		return rawHost
-	}
-
-	return host
+	return strings.TrimSuffix(strings.ToLower(rawHost), ".")
 }
 
 func (a *AppRequestParserImpl) GetAppNameFromRequestHost(requestHost, baseDomain string) (string, error) {

@@ -1,10 +1,10 @@
 module ci-runner
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/quollix/common v1.4.5
-	github.com/quollix/taskrunner v1.2.10
+	github.com/quollix/taskrunner v1.2.11
 	github.com/spf13/cobra v1.10.2
 )
 

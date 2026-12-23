@@ -89,6 +89,7 @@ func TestConvertToAdminAppDtos(t *testing.T) {
 	testObjects := setupAppServiceHelperTest(t)
 
 	officialDatabaseApp := GetSampleApp()
+	officialDatabaseApp.VersionContent = []byte("services: {}")
 	officialDatabaseApp.AppId = 123
 	officialDatabaseApp.AppName = "postgres"
 	officialDatabaseApp.ShouldBeRunning = true
@@ -97,6 +98,12 @@ func TestConvertToAdminAppDtos(t *testing.T) {
 	}
 
 	customApp := GetSampleApp()
+	customApp.VersionContent = []byte(`services:
+  editor:
+    profiles: [office, editor]
+  converter:
+    profiles: [office]`)
+	customApp.EnabledProfiles = []string{"office"}
 	customApp.AppId = 456
 	customApp.Maintainer = "custom-maintainer"
 	customApp.AppName = "my-app"
@@ -135,6 +142,8 @@ func TestConvertToAdminAppDtos(t *testing.T) {
 	}
 	expectedCustomApp := api.AdminAppDto{
 		AppId:                    strconv.Itoa(customApp.AppId),
+		AvailableProfiles:        []string{"editor", "office"},
+		EnabledProfiles:          []string{"office"},
 		Maintainer:               customApp.Maintainer,
 		AppName:                  customApp.AppName,
 		VersionName:              customApp.VersionName,

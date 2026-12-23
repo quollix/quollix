@@ -41,7 +41,7 @@ func WritePageCouldNotBeLoaded(w http.ResponseWriter, statusCode int) error {
 	return err
 }
 
-func WriteAppUnavailablePage(w http.ResponseWriter, baseDomain string) error {
+func WriteAppUnavailablePage(w http.ResponseWriter, baseDomain string) {
 	installedAppsURL := url.URL{
 		Scheme: "https",
 		Host:   BrandAppDomainPrefix + baseDomain,
@@ -50,6 +50,7 @@ func WriteAppUnavailablePage(w http.ResponseWriter, baseDomain string) error {
 	content := u.RenderDefaultPage(fmt.Sprintf(appUnavailableContentTemplate, AppUnavailableTitle, AppUnavailableMessage, installedAppsURL.String(), AppUnavailableInstalledAppsLinkText))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
-	_, err := w.Write([]byte(content))
-	return err
+	if _, err := w.Write([]byte(content)); err != nil {
+		u.Logger.Error(err)
+	}
 }

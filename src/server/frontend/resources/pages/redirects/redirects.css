@@ -1,0 +1,8 @@
+#redirect-create-form input {
+    max-width: 20rem;
+}
+
+#redirect-create-form label {
+    display: grid;
+    gap: var(--space-tight);
+}

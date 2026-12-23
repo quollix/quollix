@@ -11,12 +11,10 @@ import (
 )
 
 type DockerStatsClient interface {
-	ListRunningContainers() ([]containertypes.Summary, error)
 	ReadStats(string) (*containertypes.StatsResponse, error)
 }
 
 type DockerContainerStatsAPI interface {
-	ContainerList(context.Context, client.ContainerListOptions) (client.ContainerListResult, error)
 	ContainerStats(context.Context, string, client.ContainerStatsOptions) (client.ContainerStatsResult, error)
 }
 
@@ -27,16 +25,6 @@ type DockerStatsClientImpl struct {
 
 func NewDockerStatsClient(client DockerContainerStatsAPI) *DockerStatsClientImpl {
 	return &DockerStatsClientImpl{Client: client, RequestTimeout: 10 * time.Second}
-}
-
-func (d *DockerStatsClientImpl) ListRunningContainers() ([]containertypes.Summary, error) {
-	requestContext, cancel := context.WithTimeout(context.Background(), d.RequestTimeout)
-	defer cancel()
-	result, err := d.Client.ContainerList(requestContext, client.ContainerListOptions{})
-	if err != nil {
-		return nil, u.Logger.NewError(err.Error())
-	}
-	return result.Items, nil
 }
 
 func (d *DockerStatsClientImpl) ReadStats(containerID string) (*containertypes.StatsResponse, error) {

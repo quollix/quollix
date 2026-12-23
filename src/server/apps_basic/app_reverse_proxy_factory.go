@@ -14,16 +14,16 @@ import (
 )
 
 type AppReverseProxyFactory interface {
-	CreateProxyRequest(originalRequest *http.Request, app AppRequestData) *httputil.ReverseProxy
+	CreateProxyToContainer(originalRequest *http.Request, containerName, port string) *httputil.ReverseProxy
 }
 
 type AppReverseProxyFactoryImpl struct {
 	Config *tools.GlobalConfig
 }
 
-func (a *AppReverseProxyFactoryImpl) CreateProxyRequest(originalRequest *http.Request, app AppRequestData) *httputil.ReverseProxy {
-	upstream := fmt.Sprintf("%s_%s_%s:%s", app.Maintainer, app.AppName, app.AppName, app.Port)
-	errorHandler := appProxyErrorHandler{appName: app.AppName, upstream: upstream}
+func (a *AppReverseProxyFactoryImpl) CreateProxyToContainer(originalRequest *http.Request, containerName, port string) *httputil.ReverseProxy {
+	upstream := fmt.Sprintf("%s:%s", containerName, port)
+	errorHandler := appProxyErrorHandler{containerName: containerName, upstream: upstream}
 	proxy := &httputil.ReverseProxy{
 		ErrorHandler: errorHandler.ServeHTTPError,
 		ErrorLog:     log.New(errorHandler, "", 0),
@@ -46,8 +46,8 @@ func (a *AppReverseProxyFactoryImpl) CreateProxyRequest(originalRequest *http.Re
 }
 
 type appProxyErrorHandler struct {
-	appName  string
-	upstream string
+	containerName string
+	upstream      string
 }
 
 func (h appProxyErrorHandler) ServeHTTPError(w http.ResponseWriter, r *http.Request, err error) {
@@ -67,9 +67,9 @@ func (h appProxyErrorHandler) logProxyFailure(message string) {
 	lowerMessage := strings.ToLower(message)
 	if strings.Contains(lowerMessage, "connection refused") || strings.Contains(lowerMessage, "no such host") {
 		// These transient startup and DNS failures can occur during normal operation and should not trigger error alerts.
-		u.Logger.Warn(message, "app", h.appName, "upstream", h.upstream)
+		u.Logger.Warn(message, "container", h.containerName, "upstream", h.upstream)
 	} else {
-		u.Logger.Error(message, "app", h.appName, "upstream", h.upstream)
+		u.Logger.Error(message, "container", h.containerName, "upstream", h.upstream)
 	}
 }
 

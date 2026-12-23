@@ -35,7 +35,7 @@ func (e *AppMigrationCommandExecutorImpl) StartService(maintainer, appName, comp
 }
 
 func (e *AppMigrationCommandExecutorImpl) StopCompose(maintainer, appName, composePath string) {
-	if _, err := e.CommandRunner.RunCommand("docker", "compose", "-p", maintainer+"_"+appName, "-f", composePath, "down"); err != nil {
+	if _, err := e.CommandRunner.RunCommand("docker", "compose", "-p", maintainer+"_"+appName, "-f", composePath, "--profile", "*", "down"); err != nil {
 		u.Logger.Error(err, "maintainer", maintainer, "app_name", appName, "compose_path", composePath)
 	}
 }

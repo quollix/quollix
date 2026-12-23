@@ -32,23 +32,8 @@ window.changeAccessPolicy = async (selectionMenu) => {
     }
 }
 
-
-window.openFromRow = async (appName, isPublic, host) => {
-    const base = `${location.protocol}//${appName}.${host}/`
-    if (isPublic) {
-        window.open(base, '_blank')
-    } else {
-        const res = await window.doRequest("{{ $.Static.Paths.BackendSecret }}", {
-            app_name: appName,
-        })
-        const body = await res.text()
-        if (!res.ok) {
-            showSnackbar(body || 'Request failed')
-            return
-        }
-        const secret = JSON.parse(body)
-        window.open(`${base}?quollix-secret=${secret}`, '_blank')
-    }
+window.openFromRow = (appName, host) => {
+    window.open(`${location.protocol}//${appName}.${host}/`, '_blank', 'noopener')
 }
 
 function isAppRowRunning(row) {

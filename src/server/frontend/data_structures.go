@@ -11,6 +11,15 @@ type AppSsoPageContent struct {
 	Apps []api.AdminAppDto
 }
 
+type RedirectsPageContent struct {
+	Redirects []api.RedirectDto
+}
+
+type AppDomainsPageContent struct {
+	AppDomains []api.AppDomainDto
+	Containers []string
+}
+
 type ProvidersPageContent struct {
 	AuthProviders []api.OidcAuthProviderDto
 }
@@ -181,6 +190,11 @@ type InstalledAppPageDto struct {
 	IsOpenable                        bool
 	IsOfficial                        bool
 	IsPublic                          bool
+}
+
+type AppExtensionsPageContent struct {
+	App     api.AdminAppDto
+	Enabled map[string]bool
 }
 
 type AppsWithSecretsPageContent struct {

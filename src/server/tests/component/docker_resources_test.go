@@ -31,7 +31,7 @@ func ExpectDockerObject(t *testing.T, dockerObject DockerObject, shouldExist boo
 		expectedSampleValue = tools.SampleAppDockerVolume
 	case Container:
 		object = "container"
-		containerName := fmt.Sprintf("%s_%s_%s", tools.SampleMaintainer, tools.SampleApp, tools.SampleApp)
+		containerName := tools.SampleAppContainerName
 		expectedSampleValue = containerName
 	case ComposeStack:
 		object = "compose"

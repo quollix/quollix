@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net"
 	"server/tools"
-	"strings"
+	"slices"
 	"time"
 
 	u "github.com/quollix/common/utils"
@@ -18,7 +18,7 @@ type NetworkWaiter interface {
 	Sleep(duration time.Duration)
 	Retry(operationName string, frequency time.Duration, maxTime time.Duration, functionToRetry func() error) error
 	LookupTxt(recordName string) ([]string, error)
-	WaitForDnsTxtRecord(session *Dns01Session, wantedDnsTextRecord string) error
+	WaitForDnsTxtRecord(session *Dns01Session, wantedDnsTextRecords []string) error
 	WaitForAuthorization(wildcardAuthzUrl string) error
 }
 
@@ -59,7 +59,11 @@ func (n *NetworkWaiterImpl) LookupTxt(recordName string) ([]string, error) {
 	return resolver.LookupTXT(ctx, recordName)
 }
 
-func (n *NetworkWaiterImpl) WaitForDnsTxtRecord(session *Dns01Session, wantedDnsTextRecord string) error {
+func (n *NetworkWaiterImpl) WaitForDnsTxtRecord(session *Dns01Session, wantedDnsTextRecords []string) error {
+	if len(wantedDnsTextRecords) == 0 {
+		return nil
+	}
+
 	var attempt = 0
 	recordName := acmeChallengePrefix + session.Host
 	return n.Retry("Poll DNS for challenge TXT records", 1*time.Minute, 20*time.Minute, func() error {
@@ -72,12 +76,12 @@ func (n *NetworkWaiterImpl) WaitForDnsTxtRecord(session *Dns01Session, wantedDns
 		if err != nil {
 			return err
 		}
-		for _, txtRecord := range txtRecords {
-			if strings.Contains(txtRecord, wantedDnsTextRecord) {
-				return nil
+		for _, wantedValue := range wantedDnsTextRecords {
+			if !slices.Contains(txtRecords, wantedValue) {
+				return u.Logger.NewError("DNS TXT record was found but not all required values were present")
 			}
 		}
-		return u.Logger.NewError("DNS TXT record was found but value was not correct")
+		return nil
 	})
 }
 

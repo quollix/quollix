@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/mock"
 )
 
-var metricsTestContainer = MetricsContainer{ID: "sample"}
+var metricsTestContainer = tools.RunningAppContainer{ID: "sample"}
 
 type containerMetricsServiceTestObjects struct {
 	Service *ContainerMetricsServiceImpl
@@ -20,21 +20,6 @@ type containerMetricsServiceTestObjects struct {
 func setupContainerMetricsServiceTest() containerMetricsServiceTestObjects {
 	client := &DockerStatsClientMock{}
 	return containerMetricsServiceTestObjects{Service: NewContainerMetricsService(client), Client: client}
-}
-
-func TestContainerMetricsService_FiltersNamesAndCollectsEachContainerOnlyOnce(t *testing.T) {
-	objects := setupContainerMetricsServiceTest()
-	defer mock.AssertExpectationsForObjects(t, objects.Client)
-	running := []containertypes.Summary{
-		{ID: "unrelated", Names: []string{"/unrelated"}},
-		{ID: "invalid", Names: []string{"/quollix_App_service"}},
-		{ID: "unnamed"},
-		{ID: "sample", Names: []string{"/alias", "/quollix_sampleapp_web", "/quollix_sampleapp_other"}},
-	}
-	objects.Client.EXPECT().ListRunningContainers().Return(running, nil)
-	matching, err := objects.Service.ListContainers()
-	assert.Nil(t, err)
-	assert.Equal(t, []MetricsContainer{{ID: "sample", Identity: tools.ContainerIdentity{Maintainer: "quollix", App: "sampleapp", Service: "web"}}}, matching)
 }
 
 func TestContainerMetricsService_CalculatesResourceUsage(t *testing.T) {

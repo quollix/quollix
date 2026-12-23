@@ -50,6 +50,12 @@ func prepareServer(deps *di.Dependencies) error {
 	if err := deps.DatabaseConnector.StartDatabaseAndConnect(); err != nil {
 		return err
 	}
+	if err := deps.RedirectService.Initialize(); err != nil {
+		return err
+	}
+	if err := deps.AppDomainService.Initialize(); err != nil {
+		return err
+	}
 	if err := deps.AppStoreClientLean.InitializeOnStartup(); err != nil {
 		return err
 	}
@@ -57,6 +63,9 @@ func prepareServer(deps *di.Dependencies) error {
 		return err
 	}
 	if err := deps.OfficialDatabaseUpgrader.UpgradeIfNeeded(); err != nil {
+		return err
+	}
+	if err := deps.AppRegistry.Initialize(); err != nil {
 		return err
 	}
 	if deps.Config.CreateDatabaseSnapshotOnStartup {
@@ -81,6 +90,9 @@ func runServer(deps *di.Dependencies) error {
 	defer deps.ContainerMetricsMonitor.StopMonitoring()
 	defer deps.VolumeMetricsMonitor.StopMonitoring()
 	deps.AppManager.EnsureNetworksForAppsThatShouldBeRunning()
+	if _, err := deps.ContainerInventoryService.ListRunningContainers(); err != nil {
+		u.Logger.Error(err)
+	}
 	if err := startMonitoringWhenGrafanaAppIsRunning(deps); err != nil {
 		return err
 	}

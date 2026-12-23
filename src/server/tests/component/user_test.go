@@ -58,7 +58,7 @@ func TestDisablingUserBlocksLoginAndInvalidatesSessions(t *testing.T) {
 	user := GetRequiredUserByUsername(t, adminClient, SampleUsername)
 	userClient := api_client.NewQuollixClient()
 	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
-	appClient := GetAppClient(t, userClient)
+	appClient := GetSampleAppClient(t, userClient)
 	appCookie := *appClient.Parent.Cookie
 
 	assert.Nil(t, adminClient.Users.SetEnabled(user.Id, false))
@@ -179,9 +179,7 @@ func TestChangePassword(t *testing.T) {
 	adminClient := GetClientAndLogin(t)
 	defer adminClient.Test.ResetTestState()
 
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, "userpassword", SampleUserEmail)
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, "userpassword"))
+	userClient := inviteAndSignInSampleUser(t, adminClient)
 
 	oldPassword := "userpassword"
 	newPassword := oldPassword + "2"

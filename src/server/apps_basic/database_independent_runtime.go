@@ -62,8 +62,9 @@ type DatabaseIndependentRuntimeImpl struct {
 }
 
 func (r *DatabaseIndependentRuntimeImpl) StartApp(spec *AppRuntimeSpec) error {
-	r.DockerService.CreateDockerNetwork(spec.App.Maintainer, spec.App.AppName)
-	r.DockerService.AttachBrandAppToNetwork(spec.App.Maintainer, spec.App.AppName, spec.BaseDomain)
+	app := spec.App
+	r.DockerService.CreateDockerNetwork(app.Maintainer, app.AppName)
+	r.DockerService.AttachBrandAppToNetwork(app.Maintainer, app.AppName, spec.BaseDomain)
 
 	composeDir, err := os.MkdirTemp("", "app-compose-")
 	if err != nil {
@@ -72,7 +73,7 @@ func (r *DatabaseIndependentRuntimeImpl) StartApp(spec *AppRuntimeSpec) error {
 	defer u.RemoveDir(composeDir)
 
 	composeYamlPath := filepath.Join(composeDir, "docker-compose.yml")
-	completedComposeContent, err := CompleteAppComposeYaml(spec.App, spec.BaseDomain, spec.IanaTimeZone, spec.ObservabilitySettings, spec.EmailSettings)
+	completedComposeContent, err := CompleteAppComposeYaml(app, spec.BaseDomain, spec.IanaTimeZone, spec.ObservabilitySettings, spec.EmailSettings)
 	if err != nil {
 		return err
 	}
@@ -81,10 +82,10 @@ func (r *DatabaseIndependentRuntimeImpl) StartApp(spec *AppRuntimeSpec) error {
 		return u.Logger.NewError(err.Error())
 	}
 
-	if err := r.DockerService.StartAppContainer(spec.App.Maintainer, spec.App.AppName, composeYamlPath); err != nil {
+	if err := r.DockerService.StartAppContainer(app.Maintainer, app.AppName, composeYamlPath, app.EnabledProfiles...); err != nil {
 		return err
 	}
-	if IsOfficialGrafanaApp(spec.App) {
+	if IsOfficialGrafanaApp(app) {
 		r.ContainerLogMonitor.StartMonitoring()
 		r.ContainerMetricsMonitor.StartMonitoring()
 		r.VolumeMetricsMonitor.StartMonitoring()

@@ -1,5 +1,7 @@
 {{if not $.Page.IsBackupEnabled}}
-<p id="backups-disabled-message">Backups are currently disabled. You can enable them in the settings page.</p>
+<div id="backed-up-apps-container">
+  <p id="backups-disabled-message">Backups are currently disabled. You can enable them in the settings page.</p>
+</div>
 {{else}}
 <p id="backed-up-apps-loading-message">Loading backed up apps...</p>
 <div id="backed-up-apps-container"></div>

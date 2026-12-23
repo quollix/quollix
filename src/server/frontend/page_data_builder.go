@@ -27,6 +27,8 @@ type FrontendPageDataBuilder interface {
 	BuildSignInPage() (*SignInPageContent, error)
 	BuildSettingsPage() (*SettingsPageContent, error)
 	BuildInstalledAppsPage(usersId int, role tools.UserAccessLevel) (*AppsPageContent, error)
+	BuildAppsWithExtensionsPage() ([]api.AdminAppDto, error)
+	BuildAppExtensionsPage(appId int) (*AppExtensionsPageContent, error)
 	BuildAppsWithSecretsPage() (*AppsWithSecretsPageContent, error)
 	BuildAppSecretPage(appId int) (*AppSecretPageContent, error)
 	BuildUsersPage() (*UsersPageContent, error)
@@ -219,6 +221,40 @@ func installedAppPageDtosForNonAdmin(apps []api.NonAdminAppDto) []InstalledAppPa
 
 func isInstalledAppOpenable(appName string) bool {
 	return appName != u.OfficialDatabaseAppName && appName != tools.DockerRegistryAppName
+}
+
+func (b *FrontendPageDataBuilderImpl) BuildAppsWithExtensionsPage() ([]api.AdminAppDto, error) {
+	apps, err := b.AppService.ListAppsForAdmin()
+	if err != nil {
+		return nil, err
+	}
+	var available []api.AdminAppDto
+	for _, app := range apps {
+		if !app.IsOfficialDatabaseApp && len(app.AvailableProfiles) > 0 {
+			available = append(available, app)
+		}
+	}
+	sort.Slice(available, func(i, j int) bool {
+		return isAppBefore(available[i], available[j])
+	})
+	return available, nil
+}
+
+func (b *FrontendPageDataBuilderImpl) BuildAppExtensionsPage(appId int) (*AppExtensionsPageContent, error) {
+	apps, err := b.BuildAppsWithExtensionsPage()
+	if err != nil {
+		return nil, err
+	}
+	for _, app := range apps {
+		if app.AppId == strconv.Itoa(appId) {
+			enabled := make(map[string]bool)
+			for _, profile := range app.EnabledProfiles {
+				enabled[profile] = true
+			}
+			return &AppExtensionsPageContent{App: app, Enabled: enabled}, nil
+		}
+	}
+	return nil, u.Logger.NewError("app not found", tools.AppIdField, appId)
 }
 
 func (b *FrontendPageDataBuilderImpl) BuildAppsWithSecretsPage() (*AppsWithSecretsPageContent, error) {

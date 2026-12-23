@@ -1,0 +1,32 @@
+<section>
+    <table id="apps-with-extensions-table">
+        <thead>
+            <tr>
+                <th>Maintainer</th>
+                <th>App</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .Page}}
+            <tr data-app-name="{{.AppName}}">
+                <td>{{.Maintainer}}</td>
+                <td>{{.AppName}}</td>
+                <td>
+                    <div class="actions-row">
+                        <button type="button" class="lean icon-btn configure-extensions"
+                            title="Configure" aria-label="Configure"
+                            onclick="location.href='{{$.Static.Paths.FrontendAppExtensions}}?app_id={{.AppId}}'">
+                            <i class="mdi mdi-cog-outline" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {{else}}
+            <tr>
+                <td colspan="3">No installed apps have extensions.</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</section>

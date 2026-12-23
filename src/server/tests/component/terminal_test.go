@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/quollix/common/quollix/api"
-	"github.com/quollix/common/quollix/api_client"
 
 	"github.com/gorilla/websocket"
 	"github.com/quollix/common/assert"
@@ -155,10 +154,7 @@ func TestTerminalWebsocket_OnlyAdminCanConnect(t *testing.T) {
 	adminClient := GetClientAndLogin(t)
 	defer adminClient.Test.ResetTestState()
 
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, SampleUserPassword, SampleUserEmail)
-
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, SampleUserPassword))
+	userClient := inviteAndSignInSampleUser(t, adminClient)
 
 	parsedRootUrl, parseError := url.Parse(adminClient.Parent.RootUrl)
 	assert.Nil(t, parseError)

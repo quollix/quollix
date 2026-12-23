@@ -3,6 +3,7 @@ package apps_basic
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strconv"
 
@@ -19,14 +20,20 @@ var (
 	ExpectedAppStartErrors        = u.MapOf(tools.DockerHubRateLimitReachedErrorMessage, tools.DockerImageUnsupportedPlatformErrorMessage, tools.DockerImageDownloadErrorMessage)
 	AppSecretEditExpectedErrors   = u.MapOf(AppSecretNotFoundError)
 	AppSecretDeleteExpectedErrors = u.MapOf(AppSecretNotFoundError, AppSecretInUseError)
+	ExpectedProfileUpdateErrors   = func() map[string]any {
+		expected := maps.Clone(ExpectedAppStartErrors)
+		expected[UnknownProfileError] = nil
+		return expected
+	}()
 )
 
 type AppsHandler struct {
 	OperationRegistry      OperationRegistry
 	AppService             AppService
 	AppRepo                AppRepository
+	AppRegistry            AppRegistry
 	UserRepo               users.UserRepository
-	SecretStorage          users.SecretAndCookieStorage
+	AppSessionService      AppSessionService
 	Authorizer             Authorizer
 	AuthHelper             u.AuthHelper
 	AppDetector            AppDetector
@@ -69,21 +76,15 @@ func (a *AppsHandler) SecretHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cookie, err := r.Cookie(api.BrandAppAuthCookieName)
-	if err != nil {
-		u.WriteResponseError(w, nil, err)
-		return
-	}
-
 	userId, role, err := a.UserService.GetUserIdAndRoleFromQuollixRequest(r)
 	if err != nil {
 		u.WriteResponseError(w, nil, err)
 		return
 	}
 
-	app, err := a.AppRepo.GetAppRequestData(request.AppName)
-	if err != nil {
-		u.WriteResponseError(w, nil, err)
+	app, found := a.AppRegistry.Lookup(request.AppName)
+	if !found {
+		u.WriteResponseError(w, nil, u.Logger.NewError("app not found", tools.AppField, request.AppName))
 		return
 	}
 
@@ -93,7 +94,7 @@ func (a *AppsHandler) SecretHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	secret, err := a.SecretStorage.GenerateSecretForCookie(cookie.Value, app.AppName)
+	secret, err := a.AppSessionService.GenerateAppOpenSecret(r, app)
 	if err != nil {
 		u.WriteResponseError(w, nil, err)
 		return
@@ -180,6 +181,37 @@ var allowedAccessPolicies = map[string]any{
 	api.Policies.AuthenticatedAccessPolicy:   nil,
 	api.Policies.GroupRestrictedAccessPolicy: nil,
 	api.Policies.AdminOnlyAccessPolicy:       nil,
+}
+
+func (a *AppsHandler) SetEnabledProfilesHandler(w http.ResponseWriter, r *http.Request) {
+	req, ok := validation.ReadBody[api.SetEnabledProfilesRequest](w, r)
+	if !ok {
+		return
+	}
+	appId, err := strconv.Atoi(req.AppId)
+	if err != nil {
+		u.WriteResponseError(w, nil, err)
+		return
+	}
+	app, err := a.AppRepo.GetAppById(appId)
+	if err != nil {
+		u.WriteResponseError(w, nil, err)
+		return
+	}
+	if a.AppDetector.IsOfficialDatabaseApp(app.AppName) {
+		http.Error(w, OperationNotAllowedOnOfficialDatabaseAppError, http.StatusBadRequest)
+		return
+	}
+	operation := fmt.Sprintf("updating extensions for '%s'", app.AppName)
+	handle, err := a.OperationRegistry.TryBlockAppOperation(app.AppName, operation)
+	if err != nil {
+		WriteConcurrentOperationError(w, operation, err)
+		return
+	}
+	defer handle.Done()
+	if err := a.AppService.SetEnabledProfiles(app, req.EnabledProfiles); err != nil {
+		u.WriteResponseError(w, ExpectedProfileUpdateErrors, err)
+	}
 }
 
 func (a *AppsHandler) ChangeAccessPolicyHandler(w http.ResponseWriter, r *http.Request) {

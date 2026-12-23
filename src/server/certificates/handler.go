@@ -28,7 +28,7 @@ func (s *CertificateHandler) WildcardCertificateGenerationHandler(w http.Respons
 		u.WriteResponseError(w, expectedWIldcardGenerationErrors, err)
 		return
 	}
-	go s.WildcardCertificateService.FinishDns01Session(session, info.WildcardKeyAuth)
+	go s.WildcardCertificateService.FinishDns01Session(session, info.KeyAuthValues)
 
 	u.SendJsonResponse(w, info)
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	frontendpages "server/frontend/pages"
+	"server/tools"
 
 	"github.com/quollix/common/assert"
 )
@@ -15,6 +16,17 @@ func TestParseAppOpenPath_DefaultsToRoot(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, "/", appPath.Path)
 	assert.Equal(t, "", appPath.RawQuery)
+}
+
+func TestAppDomainContainerNamesExcludesQuollixAndPostgres(t *testing.T) {
+	containers := []tools.RunningAppContainer{
+		{Name: tools.BrandAppContainerName, Port: "8080"},
+		{Name: tools.OfficialDatabaseAppContainerName, Port: "5432"},
+		{Name: "quollix_sampleapp_web", Port: "8080"},
+		{Name: "quollix_sampleapp_worker"},
+	}
+
+	assert.Equal(t, []string{"quollix_sampleapp_web"}, filterAppDomainContainerNames(containers))
 }
 
 func TestParseAppOpenPath_PreservesPathAndQuery(t *testing.T) {

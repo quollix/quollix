@@ -14,6 +14,7 @@ import (
 	"server/apps_basic"
 	"server/configs"
 	frontendpages "server/frontend/pages"
+	"server/networking"
 	"server/tools"
 	"server/users"
 
@@ -27,14 +28,18 @@ type TemplateHandlerImpl struct {
 	FrontendEngine            frontend.EngineService
 	PageRenderer              frontendpages.PageRenderer
 	PageDataBuilder           FrontendPageDataBuilder
-	AppsHandler               *apps_basic.AppsHandler
+	AppRegistry               apps_basic.AppRegistry
+	UserService               users.UserService
+	AppDomainService          networking.AppDomainService
+	ContainerInventoryService tools.ContainerInventoryService
+	RedirectService           networking.RedirectService
 	ConfigsService            configs.ConfigsService
-	SecretStorage             users.SecretAndCookieStorage
+	AppSessionService         apps_basic.AppSessionService
 	BackedUpAppsLoaderHandler *BackedUpAppsLoaderHandler
 }
 
 func (t *TemplateHandlerImpl) SignInHandler(w http.ResponseWriter, r *http.Request) {
-	nextURL := r.URL.Query().Get("next")
+	nextURL := r.URL.Query().Get(tools.SignInQueryNext)
 	if !hasValidNextURL(nextURL) {
 		u.Logger.Error(u.Logger.NewError("invalid next URL", "next", nextURL))
 		http.Redirect(w, r, api.Paths.FrontendSignIn, http.StatusFound)
@@ -93,8 +98,52 @@ func (t *TemplateHandlerImpl) SettingsHandler(w http.ResponseWriter, r *http.Req
 	t.renderPage(w, r, pageRenderRequest)
 }
 
+func (t *TemplateHandlerImpl) RedirectsHandler(w http.ResponseWriter, r *http.Request) {
+	redirects, err := t.RedirectService.ListRedirects()
+	if err != nil {
+		t.pageCreationFailed(w, err)
+		return
+	}
+	t.renderPage(w, r, frontendpages.PageRenderRequest{
+		PageName:             "redirects",
+		PageTitle:            "Redirects",
+		InfoIconRedirectPath: tools.Links.UsageDocs.Redirects,
+		Content:              &RedirectsPageContent{Redirects: redirects},
+	})
+}
+
+func (t *TemplateHandlerImpl) AppDomainsHandler(w http.ResponseWriter, r *http.Request) {
+	appDomains, err := t.AppDomainService.ListAppDomains()
+	if err != nil {
+		t.pageCreationFailed(w, err)
+		return
+	}
+	runningContainers, err := t.ContainerInventoryService.ListRunningContainers()
+	if err != nil {
+		t.pageCreationFailed(w, err)
+		return
+	}
+	containers := filterAppDomainContainerNames(runningContainers)
+	t.renderPage(w, r, frontendpages.PageRenderRequest{
+		PageName:             "app-domains",
+		PageTitle:            "App domains",
+		InfoIconRedirectPath: tools.Links.UsageDocs.AppDomains,
+		Content:              &AppDomainsPageContent{AppDomains: appDomains, Containers: containers},
+	})
+}
+
+func filterAppDomainContainerNames(containers []tools.RunningAppContainer) []string {
+	appNames := make([]string, 0, len(containers))
+	for _, container := range containers {
+		if container.Port != "" && container.Name != tools.BrandAppContainerName && container.Name != tools.OfficialDatabaseAppContainerName {
+			appNames = append(appNames, container.Name)
+		}
+	}
+	return appNames
+}
+
 func (t *TemplateHandlerImpl) InstalledAppsHandler(w http.ResponseWriter, r *http.Request) {
-	usersId, role, err := t.AppsHandler.UserService.GetUserIdAndRoleFromQuollixRequest(r)
+	usersId, role, err := t.UserService.GetUserIdAndRoleFromQuollixRequest(r)
 	if err != nil {
 		t.pageCreationFailed(w, err)
 		return
@@ -110,6 +159,43 @@ func (t *TemplateHandlerImpl) InstalledAppsHandler(w http.ResponseWriter, r *htt
 		PageName:             "installed-apps",
 		InfoIconRedirectPath: tools.Links.UsageDocs.InstalledApps,
 		Content:              content,
+	}
+	t.renderPage(w, r, pageRenderRequest)
+}
+
+func (t *TemplateHandlerImpl) AppsWithExtensionsHandler(w http.ResponseWriter, r *http.Request) {
+	content, err := t.PageDataBuilder.BuildAppsWithExtensionsPage()
+	if err != nil {
+		t.pageCreationFailed(w, err)
+		return
+	}
+
+	pageRenderRequest := frontendpages.PageRenderRequest{
+		PageName:             "apps-with-extensions",
+		InfoIconRedirectPath: tools.Links.UsageDocs.Extensions,
+		PageTitle:            "Apps with extensions",
+		Content:              content,
+	}
+	t.renderPage(w, r, pageRenderRequest)
+}
+
+func (t *TemplateHandlerImpl) AppExtensionsHandler(w http.ResponseWriter, r *http.Request) {
+	appId, err := strconv.Atoi(r.URL.Query().Get("app_id"))
+	if err != nil {
+		t.pageCreationFailed(w, err)
+		return
+	}
+
+	content, err := t.PageDataBuilder.BuildAppExtensionsPage(appId)
+	if err != nil {
+		t.pageCreationFailed(w, err)
+		return
+	}
+
+	pageRenderRequest := frontendpages.PageRenderRequest{
+		PageName:  "app-extensions",
+		PageTitle: "App extensions",
+		Content:   content,
 	}
 	t.renderPage(w, r, pageRenderRequest)
 }
@@ -153,8 +239,9 @@ func (t *TemplateHandlerImpl) AppSecretHandler(w http.ResponseWriter, r *http.Re
 }
 
 func (t *TemplateHandlerImpl) OpenInstalledAppHandler(w http.ResponseWriter, r *http.Request) {
-	app := r.URL.Query().Get("app")
-	if err := validation.Validate("app", validation.FieldDefault, app); err != nil {
+	query := r.URL.Query()
+	appName := query.Get(tools.AppOpenQueryApp)
+	if err := validation.Validate("app", validation.FieldDefault, appName); err != nil {
 		t.pageCreationFailed(w, err)
 		return
 	}
@@ -165,82 +252,71 @@ func (t *TemplateHandlerImpl) OpenInstalledAppHandler(w http.ResponseWriter, r *
 		return
 	}
 
-	appExists, err := t.AppsHandler.AppRepo.DoesAppExist(app)
+	app, found := t.AppRegistry.Lookup(appName)
+	if !found {
+		tools.WriteAppUnavailablePage(w, baseDomain)
+		return
+	}
+
+	domain, valid := t.resolveAppOpenDomain(app, baseDomain, query.Get(tools.AppOpenQueryMappedDomain))
+	if !valid {
+		http.Error(w, "invalid app domain", http.StatusBadRequest)
+		return
+	}
+	appURL, err := buildAppOpenURL(query.Get(tools.AppOpenQueryPath), domain)
 	if err != nil {
 		t.pageCreationFailed(w, err)
 		return
 	}
-	if !appExists {
-		if writeErr := tools.WriteAppUnavailablePage(w, baseDomain); writeErr != nil {
-			u.Logger.Error(writeErr)
-		}
-		return
-	}
 
-	appRequestData, err := t.AppsHandler.AppRepo.GetAppRequestData(app)
+	status, err := t.AppSessionService.AuthorizeAppOpen(r, app)
 	if err != nil {
 		t.pageCreationFailed(w, err)
 		return
 	}
-
-	if appRequestData.AccessPolicy == api.Policies.PublicAccessPolicy {
-		appURL, err := buildAppOpenURL(r.URL.Query().Get("path"), appRequestData.AppName, baseDomain)
-		if err != nil {
-			t.pageCreationFailed(w, err)
-			return
-		}
-
-		http.Redirect(w, r, appURL.String(), http.StatusFound) // #nosec G710 (CWE-601): Open redirect; target host is built from app repository data and configured base domain, and the request path is validated as relative before use.
-		return
-	}
-
-	userId, role, err := t.AppsHandler.UserService.GetUserIdAndRoleFromQuollixRequest(r)
-	if err != nil {
-		t.pageCreationFailed(w, err)
-		return
-	}
-	if role == tools.AnonymousLevel {
-		http.Redirect(w, r, users.BuildSignInURLForRequest(r), http.StatusFound) // #nosec G710 (CWE-601): Open redirect; redirect target is the local sign-in path, request URI is encoded into next and validated before use.
-		return
-	}
-
-	err = t.AppsHandler.Authorizer.Authorize(appRequestData.AccessPolicy, role, userId, appRequestData.AppName)
-	if err != nil {
-		if u.ExtractError(err) == apps_basic.AccessDeniedError {
-			if writeErr := tools.WriteAppUnavailablePage(w, baseDomain); writeErr != nil {
-				u.Logger.Error(writeErr)
+	switch status {
+	case apps_basic.AppRequestMissingSession:
+		http.Redirect(w, r, users.BuildSignInURLForRequest(r), http.StatusFound) // #nosec G710: local sign-in URL with encoded return path.
+	case apps_basic.AppRequestAccessDenied:
+		tools.WriteAppUnavailablePage(w, baseDomain)
+	case apps_basic.AppRequestAuthorized:
+		if app.AccessPolicy != api.Policies.PublicAccessPolicy {
+			secret, err := t.AppSessionService.GenerateAppOpenSecret(r, app)
+			if err != nil {
+				t.pageCreationFailed(w, err)
+				return
 			}
-			return
+			addAppOpenSecret(appURL, secret)
 		}
-		t.pageCreationFailed(w, err)
-		return
+		http.Redirect(w, r, appURL.String(), http.StatusFound) // #nosec G710: validated app domain and relative path.
+	default:
+		t.pageCreationFailed(w, u.Logger.NewError("unknown app request authorization status"))
 	}
-
-	cookie, err := r.Cookie(api.BrandAppAuthCookieName)
-	if err != nil {
-		t.pageCreationFailed(w, err)
-		return
-	}
-
-	secret, err := t.SecretStorage.GenerateSecretForCookie(cookie.Value, appRequestData.AppName)
-	if err != nil {
-		t.pageCreationFailed(w, err)
-		return
-	}
-
-	appURL, err := buildAppOpenURL(r.URL.Query().Get("path"), appRequestData.AppName, baseDomain)
-	if err != nil {
-		t.pageCreationFailed(w, err)
-		return
-	}
-	query := appURL.Query()
-	query.Set("quollix-secret", secret)
-	appURL.RawQuery = query.Encode()
-
-	http.Redirect(w, r, appURL.String(), http.StatusFound) // #nosec G710 (CWE-601): Open redirect; target host is built from app repository data and configured base domain, and the request path is validated as relative before use.
 }
 
-func buildAppOpenURL(rawPath, appName, baseDomain string) (*url.URL, error) {
+func (t *TemplateHandlerImpl) resolveAppOpenDomain(app *apps_basic.AppRequestData, baseDomain, mappedDomain string) (string, bool) {
+	if mappedDomain == "" {
+		return app.AppName + "." + baseDomain, true
+	}
+
+	containerName, mapped := t.AppDomainService.Lookup(mappedDomain)
+	if !mapped {
+		return "", false
+	}
+	identity, valid := tools.ParseContainerName(containerName)
+	if !valid || !app.OwnsContainer(*identity) {
+		return "", false
+	}
+	return mappedDomain, true
+}
+
+func addAppOpenSecret(appURL *url.URL, secret string) {
+	query := appURL.Query()
+	query.Set(api.BrandAppQuerySecretName, secret)
+	appURL.RawQuery = query.Encode()
+}
+
+func buildAppOpenURL(rawPath, targetDomain string) (*url.URL, error) {
 	appPath, err := parseAppOpenPath(rawPath)
 	if err != nil {
 		return nil, err
@@ -248,8 +324,9 @@ func buildAppOpenURL(rawPath, appName, baseDomain string) (*url.URL, error) {
 
 	return &url.URL{
 		Scheme:   "https",
-		Host:     appName + "." + baseDomain,
+		Host:     targetDomain,
 		Path:     appPath.Path,
+		RawPath:  appPath.RawPath,
 		RawQuery: appPath.RawQuery,
 	}, nil
 }

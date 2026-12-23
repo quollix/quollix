@@ -2,6 +2,7 @@ package apps_basic
 
 import (
 	"maps"
+	"slices"
 
 	"server/configs"
 	"server/tools"
@@ -11,8 +12,9 @@ import (
 )
 
 const (
-	RunningAppState    = "Running"
-	NotRunningAppState = "Not running"
+	UnknownProfileError = "profile is not available for this app"
+	RunningAppState     = "Running"
+	NotRunningAppState  = "Not running"
 
 	AppSecretNotFoundError = "app secret not found" // #nosec G101 (CWE-798): Potential hardcoded credentials
 	AppSecretInUseError    = "app secret is in use"
@@ -25,6 +27,7 @@ type AppService interface {
 	DeleteAppAndArtifacts(appId int) error
 
 	SetAppShouldBeRunning(appId int, shouldBeRunning bool) error
+	SetEnabledProfiles(app *RepoApp, profiles []string) error
 	SetAccessPolicy(appId int, policy string) error
 	UpsertAppInDatabase(app *RepoApp) error
 	ListAppsForAdmin() ([]api.AdminAppDto, error)
@@ -48,6 +51,8 @@ type AppServiceImpl struct {
 	DatabaseIndependentRuntime DatabaseIndependentRuntime
 	VersionFileNameEncoder     VersionFileNameEncoder
 	AuthHelper                 u.AuthHelper
+	ContainerInventoryService  tools.ContainerInventoryService
+	AppRegistry                AppRegistry
 }
 
 func (a *AppServiceImpl) RegenerateOidcClientCredentials(appId int) error {
@@ -64,7 +69,7 @@ func (a *AppServiceImpl) RegenerateOidcClientCredentials(appId int) error {
 	app.ClientId = newClientId
 	app.ClientSecret = newClientSecret
 
-	return a.AppRepo.UpdateApp(app)
+	return a.AppRegistry.UpdateApp(app)
 }
 
 func (a *AppServiceImpl) RegenerateAppSecret(appId int, secretName string) error {
@@ -80,7 +85,7 @@ func (a *AppServiceImpl) RegenerateAppSecret(appId int, secretName string) error
 	if err != nil {
 		return err
 	}
-	return a.AppRepo.UpdateApp(app)
+	return a.AppRegistry.UpdateApp(app)
 }
 
 func (a *AppServiceImpl) UpdateAppSecret(appId int, secretName, value string) error {
@@ -93,7 +98,7 @@ func (a *AppServiceImpl) UpdateAppSecret(appId int, secretName, value string) er
 	}
 
 	app.Secrets[secretName] = value
-	return a.AppRepo.UpdateApp(app)
+	return a.AppRegistry.UpdateApp(app)
 }
 
 func (a *AppServiceImpl) DeleteUnusedAppSecret(appId int, secretName string) error {
@@ -114,7 +119,35 @@ func (a *AppServiceImpl) DeleteUnusedAppSecret(appId int, secretName string) err
 	}
 
 	delete(app.Secrets, secretName)
-	return a.AppRepo.UpdateApp(app)
+	return a.AppRegistry.UpdateApp(app)
+}
+
+func (a *AppServiceImpl) SetEnabledProfiles(app *RepoApp, profiles []string) error {
+	available, err := ExtractAvailableProfiles(app.VersionContent)
+	if err != nil {
+		return err
+	}
+	for _, profile := range profiles {
+		if !slices.Contains(available, profile) {
+			return u.Logger.NewError(UnknownProfileError, "profile", profile)
+		}
+	}
+	slices.Sort(profiles)
+	profiles = slices.Compact(profiles)
+	if slices.Equal(app.EnabledProfiles, profiles) {
+		return nil
+	}
+	app.EnabledProfiles = profiles
+	if err := a.AppRegistry.UpdateApp(app); err != nil {
+		return err
+	}
+	if !app.ShouldBeRunning {
+		return nil
+	}
+	if err := a.StopApp(app.AppId); err != nil {
+		return err
+	}
+	return a.StartApp(app.AppId)
 }
 
 func (a *AppServiceImpl) SetAccessPolicy(appId int, policy string) error {
@@ -123,7 +156,7 @@ func (a *AppServiceImpl) SetAccessPolicy(appId int, policy string) error {
 		return err
 	}
 	app.AccessPolicy = policy
-	return a.AppRepo.UpdateApp(app)
+	return a.AppRegistry.UpdateApp(app)
 }
 
 func (a *AppServiceImpl) StartApp(appId int) error {
@@ -135,8 +168,14 @@ func (a *AppServiceImpl) StartApp(appId int) error {
 	if err := a.DatabaseIndependentRuntime.StartApp(spec); err != nil {
 		return err
 	}
+	if err := a.SetAppShouldBeRunning(appId, true); err != nil {
+		return err
+	}
+	if _, err := a.ContainerInventoryService.ListRunningContainers(); err != nil {
+		u.Logger.Error(err)
+	}
 
-	return a.SetAppShouldBeRunning(appId, true)
+	return nil
 }
 
 func (a *AppServiceImpl) StopApp(appId int) error {
@@ -149,7 +188,10 @@ func (a *AppServiceImpl) StopApp(appId int) error {
 		return err
 	}
 
-	return a.DatabaseIndependentRuntime.StopApp(spec)
+	if err := a.DatabaseIndependentRuntime.StopApp(spec); err != nil {
+		return err
+	}
+	return err
 }
 
 func (a *AppServiceImpl) SetAppShouldBeRunning(appId int, shouldBeRunning bool) error {
@@ -158,7 +200,7 @@ func (a *AppServiceImpl) SetAppShouldBeRunning(appId int, shouldBeRunning bool) 
 		return err
 	}
 	app.ShouldBeRunning = shouldBeRunning
-	err = a.AppRepo.UpdateApp(app)
+	err = a.AppRegistry.UpdateApp(app)
 	if err != nil {
 		return err
 	}
@@ -208,7 +250,7 @@ func (a *AppServiceImpl) DeleteAppAndArtifacts(appId int) error {
 	}
 	a.DockerService.RemoveVolumes(volumes)
 
-	err = a.AppRepo.DeleteApp(appId)
+	err = a.AppRegistry.DeleteApp(appId)
 	if err != nil {
 		return err
 	}
@@ -231,7 +273,7 @@ func (a *AppServiceImpl) UpsertAppInDatabase(app *RepoApp) error {
 		if err = a.ensureAppSecrets(app, repoApp); err != nil {
 			return err
 		}
-		err = a.AppRepo.UpdateApp(app)
+		err = a.AppRegistry.UpdateApp(app)
 		if err != nil {
 			return err
 		}
@@ -239,7 +281,7 @@ func (a *AppServiceImpl) UpsertAppInDatabase(app *RepoApp) error {
 		if err = a.ensureAppSecrets(app, nil); err != nil {
 			return err
 		}
-		_, err = a.AppRepo.CreateApp(app)
+		_, err = a.AppRegistry.CreateApp(app)
 		if err != nil {
 			return err
 		}
@@ -316,5 +358,5 @@ func (a *AppServiceImpl) UpdateAppAutoMaintenanceSettings(appId int, autoUpdateE
 	app.AutomaticUpdatesEnabled = autoUpdateEnabled
 	app.AutomaticBackupsEnabled = autoBackupEnabled
 
-	return a.AppRepo.UpdateApp(app)
+	return a.AppRegistry.UpdateApp(app)
 }

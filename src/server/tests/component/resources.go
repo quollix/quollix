@@ -76,26 +76,34 @@ func InviteUserAndSetPassword(t *testing.T, adminClient *api_client.QuollixClien
 	assert.Nil(t, anonymousClient.Users.SetPasswordViaToken(password, user.SetPasswordToken))
 }
 
-func GetAppClient(t *testing.T, quollixClient *api_client.QuollixClient) *api_client.QuollixClient {
+func inviteAndSignInSampleUser(t *testing.T, admin *api_client.QuollixClient) *api_client.QuollixClient {
+	InviteUserAndSetPassword(t, admin, SampleUsername, SampleUserPassword, SampleUserEmail)
+	user := api_client.NewQuollixClient()
+	assert.Nil(t, user.Auth.SignIn(SampleUsername, SampleUserPassword))
+	return user
+}
+
+func GetSampleAppClient(t *testing.T, quollixClient *api_client.QuollixClient) *api_client.QuollixClient {
+	return GetAppClientForApp(t, quollixClient, tools.SampleApp, sampleAppHttpsUrl)
+}
+
+func GetAppClientForApp(t *testing.T, quollixClient *api_client.QuollixClient, appName, appUrl string) *api_client.QuollixClient {
 	appClient := api_client.NewQuollixClient()
 	quollixCookie := *quollixClient.Parent.Cookie
 	appClient.Parent.Cookie = &quollixCookie
-	secret, err := quollixClient.AppAccess.GetSecret(tools.SampleApp)
+	secret, err := quollixClient.AppAccess.GetSecret(appName)
 	assert.Nil(t, err)
-	assert.Nil(t, ExchangeAppAccessSecretForCookie(appClient, secret))
+	assert.Nil(t, ExchangeAppAccessSecretForCookieWithUrl(appClient, secret, appUrl))
 	return appClient
 }
 
 func RunAccessPoliciesTest(t *testing.T, adminClient *api_client.QuollixClient, testCases []AccessPolicyTestCase) {
-	defer func() {
+	t.Cleanup(func() {
 		assert.Nil(t, adminClient.Test.ResetTestState())
-	}()
+	})
 
 	anonymousClient := api_client.NewQuollixClient()
-	InviteUserAndSetPassword(t, adminClient, SampleUsername, "userpassword", SampleUserEmail)
-
-	userClient := api_client.NewQuollixClient()
-	assert.Nil(t, userClient.Auth.SignIn(SampleUsername, "userpassword"))
+	userClient := inviteAndSignInSampleUser(t, adminClient)
 
 	app, err := InstallSample(t, adminClient, "2.0")
 	assert.Nil(t, err)
@@ -135,7 +143,7 @@ func RunAccessPoliciesTest(t *testing.T, adminClient *api_client.QuollixClient, 
 
 				var appCookie *http.Cookie
 				if !currentActor.isAnonymous && expectedAccess {
-					appCookie = GetAppClient(t, currentActor.client).Parent.Cookie
+					appCookie = GetSampleAppClient(t, currentActor.client).Parent.Cookie
 				}
 				if !currentActor.isAnonymous && !expectedAccess {
 					_, err := currentActor.client.AppAccess.GetSecret(tools.SampleApp)
@@ -158,7 +166,7 @@ func assertAppAccessPolicyResponse(t *testing.T, appCookie *http.Cookie, expecte
 	}
 	if appCookie == nil {
 		assert.Equal(t, http.StatusFound, statusCode)
-		assertAppOpenRedirect(t, headers.Get("Location"))
+		assertAppOpenRedirect(t, headers.Get("Location"), tools.SampleApp, sampleEndpoint)
 		return
 	}
 	assertAppUnavailablePage(t, statusCode, body)
@@ -174,7 +182,7 @@ func AssertSampleAppOpenRedirect(t *testing.T, appCookie *http.Cookie) {
 	statusCode, headers, _, err := requestSampleAppWithUrlNoRedirect(sampleAppHttpsUrl+sampleEndpoint, appCookie)
 	assert.Nil(t, err)
 	assert.Equal(t, http.StatusFound, statusCode)
-	assertAppOpenRedirect(t, headers.Get("Location"))
+	assertAppOpenRedirect(t, headers.Get("Location"), tools.SampleApp, sampleEndpoint)
 }
 
 func assertAppUnavailablePage(t *testing.T, statusCode int, body string) {
@@ -184,14 +192,14 @@ func assertAppUnavailablePage(t *testing.T, statusCode int, body string) {
 	assert.True(t, strings.Contains(body, installedAppsURLForTesting))
 }
 
-func assertAppOpenRedirect(t *testing.T, location string) {
+func assertAppOpenRedirect(t *testing.T, location, appName, path string) {
 	redirectURL, err := url.Parse(location)
 	assert.Nil(t, err)
 	assert.Equal(t, "https", redirectURL.Scheme)
 	assert.Equal(t, "quollix.localhost", redirectURL.Host)
 	assert.Equal(t, api.Paths.FrontendAppOpen, redirectURL.Path)
-	assert.Equal(t, tools.SampleApp, redirectURL.Query().Get("app"))
-	assert.Equal(t, sampleEndpoint, redirectURL.Query().Get("path"))
+	assert.Equal(t, appName, redirectURL.Query().Get("app"))
+	assert.Equal(t, path, redirectURL.Query().Get("path"))
 }
 
 func ListUsers(t *testing.T, client *api_client.QuollixClient) []api.User {

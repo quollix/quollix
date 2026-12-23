@@ -27,8 +27,8 @@ func TestAuthServiceImpl_IsRequestAddressedToAnApp_HappyPath(t *testing.T) {
 
 	configsService.EXPECT().GetBaseDomain().Return(databaseHost, nil)
 	certificateTools.EXPECT().GetHostFromOriginHeaderValue(originHeaderValue).Return(requestOriginHost, nil)
-	appRequestPolicy.EXPECT().ValidateRequestOrigin(requestHost, requestOriginHost, databaseHost).Return(nil)
 	appRequestPolicy.EXPECT().IsRequestAddressedToAnApp(requestHost, databaseHost).Return(expectedIsApp)
+	appRequestPolicy.EXPECT().ValidateRequestOrigin(requestHost, requestOriginHost, databaseHost).Return(nil)
 
 	isApp, err := authService.IsRequestAddressedToAnApp(requestHost, originHeaderValue)
 

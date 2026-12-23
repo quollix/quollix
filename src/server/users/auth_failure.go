@@ -3,6 +3,7 @@ package users
 import (
 	"net/http"
 	"net/url"
+	"server/tools"
 
 	"github.com/quollix/common/quollix/api"
 	u "github.com/quollix/common/utils"
@@ -28,7 +29,7 @@ func BuildSignInURLForRequest(req *http.Request) string {
 	signInURL := api.Paths.FrontendSignIn
 	if requestURI := req.URL.RequestURI(); requestURI != "" {
 		query := url.Values{}
-		query.Set("next", requestURI)
+		query.Set(tools.SignInQueryNext, requestURI)
 		signInURL += "?" + query.Encode()
 	}
 	return signInURL

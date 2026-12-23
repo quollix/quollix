@@ -456,6 +456,34 @@ func TestBuildAppSsoPage_ReturnsAppsForAdmin(t *testing.T) {
 	assert.Equal(t, expectedAppDtos, pageContent.Apps)
 }
 
+func TestBuildAppsWithExtensionsPage(t *testing.T) {
+	objects := getTestObjects(t)
+	app := api.AdminAppDto{AppName: "sampleapp", AvailableProfiles: []string{"editor"}}
+	objects.AppService.EXPECT().ListAppsForAdmin().Return([]api.AdminAppDto{
+		{AppName: "plain"},
+		{IsOfficialDatabaseApp: true, AvailableProfiles: []string{"extra"}},
+		app,
+	}, nil)
+
+	apps, err := objects.Builder.BuildAppsWithExtensionsPage()
+	assert.Nil(t, err)
+	assert.Equal(t, []api.AdminAppDto{app}, apps)
+}
+
+func TestBuildAppExtensionsPage(t *testing.T) {
+	objects := getTestObjects(t)
+	objects.AppService.EXPECT().ListAppsForAdmin().Return([]api.AdminAppDto{
+		{AppId: "2", AvailableProfiles: []string{"editor", "office"}, EnabledProfiles: []string{"office", "legacy"}},
+	}, nil)
+
+	page, err := objects.Builder.BuildAppExtensionsPage(2)
+	assert.Nil(t, err)
+	assert.Equal(t, []string{"editor", "office"}, page.App.AvailableProfiles)
+	assert.Equal(t, 2, len(page.Enabled))
+	assert.False(t, page.Enabled["editor"])
+	assert.True(t, page.Enabled["office"])
+}
+
 func TestBuildAppsWithSecretsPage_FiltersAppsWithoutSecretsAndSortsByMaintainerThenAppName(t *testing.T) {
 	testObjects := getTestObjects(t)
 

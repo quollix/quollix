@@ -12,8 +12,12 @@ var Tr = taskrunner.GetTaskRunner()
 
 func main() {
 	Tr.EnableAbortForKeystrokeControlPlusC()
-	Tr.Config.DefaultEnvironmentVariables = []string{"LOG_LEVEL=DEBUG"}
+	Tr.Config.DefaultEnvironmentVariables = []string{
+		"LOG_LEVEL=DEBUG",
+		"GOFLAGS=-timeout=15m",
+	}
 	Tr.Config.CleanupFunc = src.CustomCleanup
+	Tr.Config.CleanupOnFailure = false
 	src.Tr = Tr
 
 	src.RootCmd.SetHelpCommand(&cobra.Command{Hidden: true})

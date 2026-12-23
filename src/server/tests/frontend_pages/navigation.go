@@ -10,11 +10,11 @@ import (
 )
 
 // Only retry GET navigation, never the action that triggered it.
-func navigateBackupPage(frame *FrameType, destination, loadedSelector string, action func() error) {
-	page := frame.Page.Timeout(backupOperationTimeout)
+func navigatePage(frame *FrameType, timeout time.Duration, destination, loadedSelector string, action func() error) {
+	page := frame.Page.Timeout(timeout)
 	defer page.CancelTimeout()
 	navigationErr := action()
-	err := u.EventuallyWithTimeout(backupOperationTimeout, 100*time.Millisecond, func() error {
+	err := u.EventuallyWithTimeout(timeout, 100*time.Millisecond, func() error {
 		if navigationErr != nil {
 			if !browsertest.IsNetworkChangedError(navigationErr) {
 				frame.T.Fatal(navigationErr)
@@ -41,14 +41,18 @@ func navigateBackupPage(frame *FrameType, destination, loadedSelector string, ac
 				frame.T.Fatalf("Unexpected browser error at %s: %s", info.URL, body)
 			}
 			navigationErr = page.Navigate(destination)
-			return u.Logger.NewError("retrying backup page after network change")
+			return u.Logger.NewError("retrying page after network change")
+		}
+		// Direct visits can redirect. Their callers assert the final destination.
+		if loadedSelector == "" {
+			return nil
 		}
 		loaded, _, err := page.Has(loadedSelector)
 		if err != nil {
 			return err
 		}
 		if info.URL != destination || !loaded {
-			return u.Logger.NewError("backup page is not ready", "expected_url", destination, "actual_url", info.URL)
+			return u.Logger.NewError("page is not ready", "expected_url", destination, "actual_url", info.URL)
 		}
 		return nil
 	})

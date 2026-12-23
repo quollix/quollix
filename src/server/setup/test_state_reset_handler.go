@@ -9,6 +9,7 @@ import (
 	"server/alerts"
 	"server/app_store"
 	"server/apps_basic"
+	"server/backups"
 	"server/configs"
 	"server/tools"
 
@@ -18,6 +19,7 @@ import (
 var (
 	testContainersToRemove = []string{
 		tools.SampleAppContainerName,
+		tools.SampleAppEditorContainerName,
 		tools.SamplePostgresAppContainerName,
 		tools.SampleRabbitMQAppContainerName,
 		"quollix_grafana_grafana",
@@ -41,40 +43,31 @@ type TestStateResetHandler struct {
 	DirectoryProvider          tools.DirectoryProvider
 	DatabaseSnapshotRepository u.DatabaseSnapshotRepository
 	ConfigsService             configs.ConfigsService
+	DatabaseCacheService       backups.DatabaseCacheService
 	MaintainerRepository       *app_store.MaintainerRepositoryImpl
 }
 
 func (d *TestStateResetHandler) ResetTestStateHandler(w http.ResponseWriter, r *http.Request) {
-	d.resetTestState()
+	if err := d.resetTestState(); err != nil {
+		u.WriteResponseError(w, nil, err)
+	}
 }
 
-func (d *TestStateResetHandler) resetTestState() {
+func (d *TestStateResetHandler) resetTestState() error {
 	d.DevelopmentStateRepository.Reset()
 	d.ContainerMetricsMonitor.StopMonitoring()
 	d.VolumeMetricsMonitor.StopMonitoring()
 	d.ContainerLogMonitor.StopMonitoring()
 
 	var waitGroup sync.WaitGroup
-	waitGroup.Add(3)
-
-	go func() {
-		defer waitGroup.Done()
-		err := d.DatabaseSnapshotRepository.ResetDatabaseToSnapshot()
-		if err != nil {
-			u.Logger.Error(err.Error())
-		}
-	}()
-
-	go func() {
-		defer waitGroup.Done()
+	waitGroup.Go(func() {
 		err := runDockerCmd(d.DirectoryProvider.GetDockerDir(), "exec", tools.TestSshServerHost, "rm", "-rf", tools.TestSshServerBackupsDirectory, "/config/backups", "/config/backups1", "/config/backups2")
 		if err != nil {
 			u.Logger.Error(err.Error())
 		}
-	}()
+	})
 
-	go func() {
-		defer waitGroup.Done()
+	waitGroup.Go(func() {
 		err := runDockerCmd(".", append([]string{"rm", "-f"}, testContainersToRemove...)...)
 		if err != nil {
 			u.Logger.Error(err.Error())
@@ -83,10 +76,14 @@ func (d *TestStateResetHandler) resetTestState() {
 		if err != nil {
 			u.Logger.Error(err.Error())
 		}
-	}()
+	})
 
-	waitGroup.Wait()
-	d.ConfigsService.ResetBaseDomainCacheToLocalhost()
+	defer d.ConfigsService.ResetBaseDomainCacheToLocalhost()
+	defer waitGroup.Wait()
+	if err := d.DatabaseSnapshotRepository.ResetDatabaseToSnapshot(); err != nil {
+		return u.Logger.NewError(err.Error())
+	}
+	return d.DatabaseCacheService.Reload()
 }
 
 func runDockerCmd(dir string, args ...string) error {

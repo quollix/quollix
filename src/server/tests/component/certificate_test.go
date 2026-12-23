@@ -86,7 +86,7 @@ func TestStubWildcardCertificateGeneration(t *testing.T) {
 	dnsChallengeInfo, err := client.Certificates.TryDns01Challenge()
 	assert.Nil(t, err)
 	assert.Equal(t, "_acme-challenge.localhost", dnsChallengeInfo.RecordName)
-	assert.Equal(t, certificates.SampleWildcardKeyAuth, dnsChallengeInfo.WildcardKeyAuth)
+	assert.Equal(t, []string{certificates.SampleBaseKeyAuth, certificates.SampleWildcardKeyAuth}, dnsChallengeInfo.KeyAuthValues)
 }
 
 func TestAcmeAccountPrivateKeyUploadDownloadRoundTrip(t *testing.T) {

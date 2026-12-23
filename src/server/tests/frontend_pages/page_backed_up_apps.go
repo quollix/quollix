@@ -17,7 +17,7 @@ type BackedUpAppsPage struct {
 
 func (b *BackedUpAppsPage) Reload() {
 	destination := b.Frame.BaseUrl + api.Paths.FrontendBackedUpApps
-	navigateBackupPage(b.Frame, destination, "#backed-up-apps-container table, #backed-up-apps-empty-message, #backups-disabled-message", func() error {
+	navigatePage(b.Frame, backupOperationTimeout, destination, "#backed-up-apps-container > *", func() error {
 		return b.Frame.Page.Navigate(destination)
 	})
 }
@@ -109,7 +109,7 @@ func (b *BackedUpAppsPage) GetRequiredBackedUpApp(maintainer, appName string) *B
 
 func (b *BackedUpAppsPage) waitUntilBackedUpAppsLoaded() {
 	err := u.Eventually(func() error {
-		loaded, _, err := b.Frame.Page.Has("#backed-up-apps-container table, #backed-up-apps-empty-message, #backups-disabled-message")
+		loaded, _, err := b.Frame.Page.Has("#backed-up-apps-container > *")
 		if err != nil {
 			return err
 		}
@@ -126,7 +126,7 @@ func (b *BackedUpAppsPage) OpenListBackupsPage(maintainer, appName string) *Back
 	listBackupsButton, err := row.Element("button.backed-up-app-list-backups-button")
 	assert.Nil(b.Frame.T, err)
 	destination := b.Frame.BaseUrl + api.Paths.FrontendListBackups + "?maintainer=" + url.QueryEscape(maintainer) + "&app=" + url.QueryEscape(appName)
-	navigateBackupPage(b.Frame, destination, "#backups-container table, #backups-empty-message", listBackupsButton.Click)
+	navigatePage(b.Frame, backupOperationTimeout, destination, "#backups-container > *", listBackupsButton.Click)
 	return b.Frame.Pages.BackupsPage
 }
 

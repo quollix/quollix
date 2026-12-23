@@ -206,23 +206,6 @@ func TestGetAppByClientIdNotFound(t *testing.T) {
 	assert.Nil(t, actual)
 }
 
-func TestGetAppRequestData(t *testing.T) {
-	InitDeps()
-	defer AppRepo.Wipe()
-
-	expected := apps_basic.GetSampleApp()
-	_, err := AppRepo.CreateApp(expected)
-	assert.Nil(t, err)
-
-	actual, err := AppRepo.GetAppRequestData(expected.AppName)
-	assert.Nil(t, err)
-
-	assert.Equal(t, expected.Maintainer, actual.Maintainer)
-	assert.Equal(t, expected.AppName, actual.AppName)
-	assert.Equal(t, expected.AccessPolicy, actual.AccessPolicy)
-	assert.Equal(t, expected.Port, actual.Port)
-}
-
 func TestDoesAppWithMaintainerExist(t *testing.T) {
 	InitDeps()
 	defer AppRepo.Wipe()

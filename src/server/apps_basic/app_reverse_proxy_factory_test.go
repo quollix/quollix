@@ -13,13 +13,8 @@ import (
 	api "github.com/quollix/common/quollix/api"
 )
 
-func TestAppReverseProxyFactory_CreateProxyRequest(t *testing.T) {
+func TestAppReverseProxyFactory_CreateProxyToContainer(t *testing.T) {
 	factory := newAppReverseProxyFactory(tools.AppForwardedProtoHttps)
-	app := AppRequestData{
-		Maintainer: "maintainer",
-		AppName:    "container",
-		Port:       "8080",
-	}
 	testUrl := fmt.Sprintf("https://originalhost/path?%s=value&other=ok", api.BrandAppQuerySecretName)
 	r := httptest.NewRequest(http.MethodGet, testUrl, nil)
 	r.Host = "originalhost"
@@ -30,7 +25,7 @@ func TestAppReverseProxyFactory_CreateProxyRequest(t *testing.T) {
 	}
 	r.AddCookie(authCookie)
 
-	proxy := factory.CreateProxyRequest(r, app)
+	proxy := factory.CreateProxyToContainer(r, "maintainer_container_container", "8080")
 	r2 := r.Clone(r.Context())
 	proxy.Rewrite(&httputil.ProxyRequest{In: r, Out: r2})
 	assert.Equal(t, "originalhost", r2.Host)
@@ -44,17 +39,12 @@ func TestAppReverseProxyFactory_CreateProxyRequest(t *testing.T) {
 	assert.Equal(t, 0, len(r2.Cookies()))
 }
 
-func TestAppReverseProxyFactory_CreateProxyRequestUsesConfiguredForwardedProto(t *testing.T) {
+func TestAppReverseProxyFactory_CreateProxyToContainerUsesConfiguredForwardedProto(t *testing.T) {
 	factory := newAppReverseProxyFactory(tools.AppForwardedProtoHttp)
-	app := AppRequestData{
-		Maintainer: "maintainer",
-		AppName:    "container",
-		Port:       "8080",
-	}
 	r := httptest.NewRequest(http.MethodGet, "https://originalhost/path", nil)
 	r.Host = "originalhost"
 
-	proxy := factory.CreateProxyRequest(r, app)
+	proxy := factory.CreateProxyToContainer(r, "maintainer_container_container", "8080")
 	r2 := r.Clone(r.Context())
 	proxy.Rewrite(&httputil.ProxyRequest{In: r, Out: r2})
 

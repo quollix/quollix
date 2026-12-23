@@ -11,5 +11,5 @@ func TestGetDnsRecordStub(t *testing.T) {
 	_, info, err := generatorStub.StartDns01Session()
 	assert.Nil(t, err)
 	assert.Equal(t, acmeChallengePrefix+"localhost", info.RecordName)
-	assert.Equal(t, SampleWildcardKeyAuth, info.WildcardKeyAuth)
+	assert.Equal(t, []string{SampleBaseKeyAuth, SampleWildcardKeyAuth}, info.KeyAuthValues)
 }

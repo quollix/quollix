@@ -33,7 +33,8 @@ func TestIsOriginAllowed(t *testing.T) {
 		{"NoHostSetAppRequest", "app.example.com", "app.example.com", "", ""},
 		{"OtherHostSetAppRequest", "app.example.com", "app.example.com", "other.com", ""},
 
-		{"PlatformOriginToAppDenied", "app.example.com", "example.com", "example.com", crossRequestsToAppsOnlyFromBrandAppOriginErrorMessage},
+		{"BaseDomainOriginToAppDenied", "app.example.com", "example.com", "example.com", crossRequestsToAppsOnlyFromBrandAppOriginErrorMessage},
+		{"AppSubdomainOriginToBaseDomainDenied", "example.com", "app.example.com", "example.com", CrossRequestsToBrandAppNotAllowedErrorMessage},
 		{"ValidBrandAppOrigin", "app.example.com", "quollix.example.com", "example.com", ""},
 		{"InvalidAppOrigin", "app.example.com", "other.com", "example.com", crossRequestsToAppsOnlyFromBrandAppOriginErrorMessage},
 

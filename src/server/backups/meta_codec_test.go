@@ -34,6 +34,7 @@ func TestMetaCodecImpl_SaveLoadDeleteFile(t *testing.T) {
 		},
 	)
 
+	metaToSave.EnabledProfiles = []string{"editor"}
 	clientCredentialsGeneratorMock := apps_basic.NewClientCredentialsGeneratorMock(t)
 	metaCodec := &MetaCodecImpl{
 		ClientCredentialsCreator: clientCredentialsGeneratorMock,
@@ -45,6 +46,7 @@ func TestMetaCodecImpl_SaveLoadDeleteFile(t *testing.T) {
 	loadedMeta, err := metaCodec.Load(metaPath)
 	assert.Nil(t, err)
 
+	assert.Equal(t, metaToSave.EnabledProfiles, loadedMeta.EnabledProfiles)
 	assert.Equal(t, metaToSave.AccessPolicy, loadedMeta.AccessPolicy)
 	assert.Equal(t, metaToSave.Port, loadedMeta.Port)
 	assert.True(t, metaToSave.VersionCreationTimestamp.Equal(loadedMeta.VersionCreationTimestamp))

@@ -90,6 +90,9 @@
                                 <li><a id="sidebar-link-app-sso" class="sub-item"
                                         href="{{ $.Static.Paths.FrontendAppSso }}"><i
                                             class="mdi mdi-shield-key-outline"></i>SSO</a></li>
+                                <li><a id="sidebar-link-app-extensions" class="sub-item"
+                                        href="{{ $.Static.Paths.FrontendAppsWithExtensions }}"><i
+                                            class="mdi mdi-puzzle-outline"></i>Extensions</a></li>
                                 <li><a id="sidebar-link-app-secrets" class="sub-item"
                                         href="{{ $.Static.Paths.FrontendAppsWithSecrets }}"><i
                                             class="mdi mdi-key-variant"></i>Secrets</a></li>
@@ -123,6 +126,20 @@
                                 <li><a id="sidebar-link-clients" class="sub-item"
                                         href="{{ $.Static.Paths.FrontendClients }}"><i
                                             class="mdi mdi-account-key-outline"></i>Clients</a></li>
+                            </ul>
+                        </details>
+                    </li>
+
+                    <li>
+                        <details id="sidebar-group-networking">
+                            <summary><i class="mdi mdi-lan"></i>Networking</summary>
+                            <ul>
+                                <li><a id="sidebar-link-redirects" class="sub-item"
+                                        href="{{ $.Static.Paths.FrontendRedirects }}"><i
+                                            class="mdi mdi-link-variant"></i>Redirects</a></li>
+                                <li><a id="sidebar-link-app-domains" class="sub-item"
+                                        href="{{ $.Static.Paths.FrontendAppDomains }}"><i
+                                            class="mdi mdi-application-cog-outline"></i>App domains</a></li>
                             </ul>
                         </details>
                     </li>

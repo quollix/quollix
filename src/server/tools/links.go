@@ -23,6 +23,9 @@ type UsageDocsLinksType struct {
 	Users         string
 	AppStore      string
 	StoreVersions string
+	Extensions    string
+	Redirects     string
+	AppDomains    string
 	AppSecrets    string
 	Backups       string
 	AppSso        string
@@ -57,6 +60,9 @@ var Links = LinksType{
 		Users:         UsageDocsBaseUrl + "/users",
 		AppStore:      UsageDocsBaseUrl + "/app-store",
 		StoreVersions: UsageDocsBaseUrl + "/app-store",
+		Extensions:    UsageDocsBaseUrl + "/extensions",
+		Redirects:     UsageDocsBaseUrl + "/redirects",
+		AppDomains:    UsageDocsBaseUrl + "/app-domains",
 		AppSecrets:    UsageDocsBaseUrl + "/app-secrets",
 		Backups:       UsageDocsBaseUrl + "/backups",
 		AppSso:        UsageDocsBaseUrl + "/app-sso",

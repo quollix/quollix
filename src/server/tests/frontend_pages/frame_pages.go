@@ -1,13 +1,6 @@
 package frontend_pages
 
-import (
-	"time"
-
-	"github.com/quollix/common/assert"
-	"github.com/quollix/common/browsertest"
-	"github.com/quollix/common/quollix/api"
-	u "github.com/quollix/common/utils"
-)
+import "github.com/quollix/common/quollix/api"
 
 type FramePages struct {
 	Frame                *FrameType
@@ -35,6 +28,8 @@ type FramePages struct {
 	GroupAppsPage        *GroupAppsPage
 	BackedUpAppsPage     *BackedUpAppsPage
 	BackupsPage          *BackupsPage
+	RedirectsPage        *RedirectsPage
+	AppDomainsPage       *AppDomainsPage
 }
 
 func newFramePages(frame *FrameType) *FramePages {
@@ -64,6 +59,8 @@ func newFramePages(frame *FrameType) *FramePages {
 		GroupAppsPage:        &GroupAppsPage{Frame: frame},
 		BackedUpAppsPage:     &BackedUpAppsPage{Frame: frame},
 		BackupsPage:          &BackupsPage{Frame: frame},
+		RedirectsPage:        &RedirectsPage{Frame: frame},
+		AppDomainsPage:       &AppDomainsPage{Frame: frame},
 	}
 }
 
@@ -72,19 +69,9 @@ func (p *FramePages) Visit(path string) *FrameType {
 }
 
 func (p *FramePages) VisitURL(url string) *FrameType {
-	var fatalNavigationErr error
-	err := u.EventuallyWithTimeout(browserTimeout, 100*time.Millisecond, func() error {
-		if navigationErr := p.Frame.Page.Navigate(url); navigationErr != nil {
-			if browsertest.IsNetworkChangedError(navigationErr) {
-				return navigationErr
-			}
-			fatalNavigationErr = navigationErr
-			return nil
-		}
-		return nil
+	navigatePage(p.Frame, browserTimeout, url, "", func() error {
+		return p.Frame.Page.Navigate(url)
 	})
-	assert.Nil(p.Frame.T, fatalNavigationErr)
-	assert.Nil(p.Frame.T, err)
 	return p.Frame
 }
 
@@ -177,6 +164,16 @@ func (p *FramePages) OpenBackedUpAppsPage() *BackedUpAppsPage {
 func (p *FramePages) GoToSettingsPage() *SettingsPage {
 	p.Visit(api.Paths.FrontendSettings)
 	return p.SettingsPage
+}
+
+func (p *FramePages) OpenRedirectsPage() *RedirectsPage {
+	p.Visit(api.Paths.FrontendRedirects)
+	return p.RedirectsPage
+}
+
+func (p *FramePages) OpenAppDomainsPage() *AppDomainsPage {
+	p.Visit(api.Paths.FrontendAppDomains)
+	return p.AppDomainsPage
 }
 
 func (p *FramePages) GoToEmailPage() *EmailPage {

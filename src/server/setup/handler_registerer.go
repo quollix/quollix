@@ -20,6 +20,7 @@ import (
 	"server/logging"
 	"server/maintenance"
 	"server/metrics"
+	"server/networking"
 	"server/observability"
 	"server/oidc_client"
 	"server/oidc_provider"
@@ -65,6 +66,8 @@ type HandlerRegisterer struct {
 	GroupHandler                 *groups.GroupHandler
 	EmailHandler                 *email.EmailHandler
 	TerminalHandler              *terminal.TerminalHandlerImpl
+	RedirectHandler              *networking.RedirectHandler
+	AppDomainHandler             *networking.AppDomainHandler
 }
 
 func (h *HandlerRegisterer) RegisterApplicationHandlers() error {
@@ -141,7 +144,25 @@ func (h *HandlerRegisterer) adminRoutes() []users.Route {
 	routes = append(routes, h.adminUserRoutes()...)
 	routes = append(routes, h.adminOidcProviderRoutes()...)
 	routes = append(routes, h.adminOidcClientRoutes()...)
+	routes = append(routes, h.adminRedirectRoutes()...)
+	routes = append(routes, h.adminAppDomainRoutes()...)
 	return routes
+}
+
+func (h *HandlerRegisterer) adminRedirectRoutes() []users.Route {
+	return []users.Route{
+		{Path: api.Paths.BackendRedirectsList, HandlerFunc: h.RedirectHandler.List, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.BackendRedirectsAdd, HandlerFunc: h.RedirectHandler.Add, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.BackendRedirectsDelete, HandlerFunc: h.RedirectHandler.Delete, AccessLevel: tools.AdminLevel},
+	}
+}
+
+func (h *HandlerRegisterer) adminAppDomainRoutes() []users.Route {
+	return []users.Route{
+		{Path: api.Paths.BackendAppDomainsList, HandlerFunc: h.AppDomainHandler.List, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.BackendAppDomainsAdd, HandlerFunc: h.AppDomainHandler.Add, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.BackendAppDomainsDelete, HandlerFunc: h.AppDomainHandler.Delete, AccessLevel: tools.AdminLevel},
+	}
 }
 
 func (h *HandlerRegisterer) adminBlogRoutes() []users.Route {
@@ -173,6 +194,7 @@ func (h *HandlerRegisterer) adminAppRoutes() []users.Route {
 		{Path: api.Paths.BackendAppsListForAdmin, HandlerFunc: h.AppsHandler.AppListForAdminHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.BackendAppsStart, HandlerFunc: h.AppsHandler.AppStartHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.BackendAppsStop, HandlerFunc: h.AppsHandler.AppStopHandler, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.BackendAppsSetEnabledProfiles, HandlerFunc: h.AppsHandler.SetEnabledProfilesHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.BackendAppsChangeAccessPolicy, HandlerFunc: h.AppsHandler.ChangeAccessPolicyHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.BackendAppsDelete, HandlerFunc: h.AppsHandler.AppPruneHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.BackendAppOperationInfo, HandlerFunc: h.AppsHandler.AppOperationInfoHandler, AccessLevel: tools.AdminLevel},
@@ -341,9 +363,13 @@ func (h *HandlerRegisterer) frontendRoutes() []users.Route {
 		{Path: api.Paths.FrontendAppOpen, HandlerFunc: h.TemplateHandler.OpenInstalledAppHandler, AccessLevel: tools.AnonymousLevel},
 		{Path: api.Paths.FrontendAccount, HandlerFunc: h.TemplateHandler.AccountPageHandler, AccessLevel: tools.UserLevel},
 		{Path: api.Paths.FrontendSettings, HandlerFunc: h.TemplateHandler.SettingsHandler, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.FrontendRedirects, HandlerFunc: h.TemplateHandler.RedirectsHandler, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.FrontendAppDomains, HandlerFunc: h.TemplateHandler.AppDomainsHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.FrontendUsers, HandlerFunc: h.TemplateHandler.UsersHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.FrontendStore, HandlerFunc: h.TemplateHandler.StoreHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.FrontendVersions, HandlerFunc: h.TemplateHandler.VersionsHandler, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.FrontendAppsWithExtensions, HandlerFunc: h.TemplateHandler.AppsWithExtensionsHandler, AccessLevel: tools.AdminLevel},
+		{Path: api.Paths.FrontendAppExtensions, HandlerFunc: h.TemplateHandler.AppExtensionsHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.FrontendAppsWithSecrets, HandlerFunc: h.TemplateHandler.AppsWithSecretsHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.FrontendAppSecret, HandlerFunc: h.TemplateHandler.AppSecretHandler, AccessLevel: tools.AdminLevel},
 		{Path: api.Paths.FrontendBackedUpApps, HandlerFunc: h.TemplateHandler.BackedUpAppsHandler, AccessLevel: tools.AdminLevel},

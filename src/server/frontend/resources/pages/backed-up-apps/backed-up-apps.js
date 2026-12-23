@@ -69,7 +69,7 @@ function renderBackedUpApps(apps) {
   backedUpAppsContainer.appendChild(table);
 }
 
-if (backedUpAppsContainer) {
+if (backedUpAppsLoadingMessage) {
   window.loadAsyncPageData(
     () => '{{ $.Static.Paths.BackendBackedUpAppsPage }}',
     (data) => renderBackedUpApps(data.apps || []),

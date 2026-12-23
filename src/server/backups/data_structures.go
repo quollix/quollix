@@ -12,6 +12,7 @@ type BackupCreationDto struct {
 }
 
 type MetaData struct {
+	EnabledProfiles          []string  `yaml:"enabled_profiles,omitempty"`
 	AccessPolicy             string    `yaml:"access_policy"`
 	Port                     string    `yaml:"port"`
 	VersionCreationTimestamp time.Time `yaml:"version_creation_timestamp"`

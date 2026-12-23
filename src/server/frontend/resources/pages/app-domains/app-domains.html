@@ -1,0 +1,50 @@
+<section>
+    <h3>Add app domain</h3>
+    <form id="app-domain-create-form">
+        <label>Source domain
+            <input id="app-domain-source-domain" type="text" placeholder="learning.example.org" required>
+        </label>
+        <label>Target container
+            <select id="app-domain-container-name" required>
+                <option value="">Select a running container</option>
+                {{range $.Page.Containers}}
+                <option value="{{.}}">{{.}}</option>
+                {{end}}
+            </select>
+        </label>
+        <button id="app-domain-add-button" class="button-auto-width" type="submit">Add app domain</button>
+    </form>
+</section>
+
+<section>
+    <h3>Configured app domains</h3>
+    <table id="app-domains-table">
+        <thead>
+            <tr>
+                <th>Source domain</th>
+                <th>Target container</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{if not $.Page.AppDomains}}
+            <tr id="app-domains-empty-row">
+                <td colspan="3">No app domains configured.</td>
+            </tr>
+            {{else}}
+            {{range $.Page.AppDomains}}
+            <tr class="app-domain-row" data-source-domain="{{.SourceDomain}}">
+                <td>{{.SourceDomain}}</td>
+                <td>{{.ContainerName}}</td>
+                <td>
+                    <button type="button" class="lean alert app-domain-delete-button" title="Delete app domain"
+                        aria-label="Delete app domain" data-source-domain="{{.SourceDomain}}">
+                        <i class="mdi mdi-delete-outline" aria-hidden="true"></i>
+                    </button>
+                </td>
+            </tr>
+            {{end}}
+            {{end}}
+        </tbody>
+    </table>
+</section>

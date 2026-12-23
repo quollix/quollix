@@ -11,6 +11,8 @@ import (
 )
 
 type AppSessionService interface {
+	AuthorizeAppOpen(r *http.Request, app *AppRequestData) (AppRequestAuthorizationStatus, error)
+	GenerateAppOpenSecret(r *http.Request, app *AppRequestData) (string, error)
 	AuthorizeAppRequest(r *http.Request, app *AppRequestData) (AppRequestAuthorizationStatus, error)
 	CreateAppSessionCookieFromSecret(urlSecret string, app *AppRequestData) (*http.Cookie, error)
 }
@@ -32,14 +34,19 @@ type AppSessionServiceImpl struct {
 }
 
 func (a *AppSessionServiceImpl) AuthorizeAppRequest(r *http.Request, app *AppRequestData) (AppRequestAuthorizationStatus, error) {
+	return a.authorize(r, app, users.SessionAudience(app.Maintainer, app.AppName))
+}
+
+func (a *AppSessionServiceImpl) AuthorizeAppOpen(r *http.Request, app *AppRequestData) (AppRequestAuthorizationStatus, error) {
+	return a.authorize(r, app, users.QuollixSessionAudience())
+}
+
+func (a *AppSessionServiceImpl) authorize(r *http.Request, app *AppRequestData, audience string) (AppRequestAuthorizationStatus, error) {
 	if app.AccessPolicy == api.Policies.PublicAccessPolicy {
 		return AppRequestAuthorized, nil
 	}
 
-	userId, role, err := a.UserService.GetUserIdAndRoleFromRequestForAudience(
-		r,
-		users.SessionAudience(app.Maintainer, app.AppName),
-	)
+	userId, role, err := a.UserService.GetUserIdAndRoleFromRequestForAudience(r, audience)
 	if err != nil {
 		return AppRequestAuthorizationUnknown, err
 	}
@@ -55,6 +62,14 @@ func (a *AppSessionServiceImpl) AuthorizeAppRequest(r *http.Request, app *AppReq
 		return AppRequestAccessDenied, nil
 	}
 	return AppRequestAuthorizationUnknown, err
+}
+
+func (a *AppSessionServiceImpl) GenerateAppOpenSecret(r *http.Request, app *AppRequestData) (string, error) {
+	cookie, err := r.Cookie(api.BrandAppAuthCookieName)
+	if err != nil {
+		return "", err
+	}
+	return a.SecretAndCookieStorage.GenerateSecretForCookie(cookie.Value, app.AppName)
 }
 
 func (a *AppSessionServiceImpl) CreateAppSessionCookieFromSecret(urlSecret string, app *AppRequestData) (*http.Cookie, error) {

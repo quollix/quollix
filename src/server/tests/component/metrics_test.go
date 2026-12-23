@@ -27,7 +27,7 @@ func TestMonitoring_CollectsSampleAppMetrics(t *testing.T) {
 	_, err := InstallSample(t, client, tools.SampleAppVersion1Name)
 	assert.Nil(t, err)
 
-	assert.Nil(t, StoreStringInSampleApp(GetAppClient(t, client), sampleVolumeContent))
+	assert.Nil(t, storeStringInSampleApp(GetSampleAppClient(t, client), sampleVolumeContent))
 
 	assert.Nil(t, metricsClient.Collect())
 	samples := waitForSampleMetrics(t, metricsClient)

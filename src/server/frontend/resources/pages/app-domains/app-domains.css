@@ -1,0 +1,9 @@
+#app-domain-create-form input,
+#app-domain-create-form select {
+    max-width: 20rem;
+}
+
+#app-domain-create-form label {
+    display: grid;
+    gap: var(--space-tight);
+}
